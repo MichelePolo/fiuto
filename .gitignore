@@ -1,0 +1,7 @@
+.DS_Store
+.idea/
+.vscode/
+*.zip
+.playwright-mcp/
+node_modules/
+.wrangler/

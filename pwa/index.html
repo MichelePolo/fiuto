@@ -1,0 +1,1318 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fiuto, il radar dei tuoi posti</title>
+<meta name="description" content="Il radar privato dei tuoi posti segreti: funghi, tartufi, erbe, pesca. Tutto resta sul telefono, funziona senza segnale.">
+<meta name="theme-color" content="#1c1511">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{
+  --bark:#1c1511; --humus:#2b211a; --humus2:#3a2d23; --lichen:#d9dccb; --fog:rgba(217,220,203,.62);
+  --moss:#8aa46a; --chant:#f2b441; --rose:#cf5a3f;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua","Noto Serif",Georgia,serif;
+  --sans:"Avenir Next","Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bark);color:var(--lichen);font:16px/1.45 var(--sans);overflow:hidden;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--chant);outline-offset:3px;border-radius:6px}
+[hidden]{display:none!important}
+
+#app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr auto}
+.hud{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:calc(.7rem + var(--sat)) 1.1rem .2rem}
+.wordmark{font:italic 600 1.55rem/1 var(--serif);letter-spacing:.01em}
+.chips{display:flex;gap:.9rem;font-size:.82rem;color:var(--fog);font-variant-numeric:tabular-nums}
+.chips button{color:inherit;padding:.35rem 0;min-height:32px}
+.chip-warn{color:var(--chant)}
+
+.stage{position:relative;min-height:0}
+#radar{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lockline{position:absolute;left:0;right:0;top:.35rem;text-align:center;pointer-events:none;padding:0 1rem;min-height:3rem}
+.lockline b{display:block;font:italic 500 1.2rem/1.2 var(--serif);color:var(--lichen)}
+.lockline span{font-size:.85rem;color:var(--fog)}
+.zoom{position:absolute;left:1rem;bottom:.6rem;font-size:.85rem;color:var(--fog);padding:.6rem .2rem;min-height:44px;text-decoration:underline;text-decoration-color:rgba(217,220,203,.3);text-underline-offset:4px}
+.simpad{position:absolute;right:.8rem;bottom:.6rem;display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:46px 46px;gap:6px}
+.simpad button{border:1px solid rgba(217,220,203,.25);border-radius:12px;font-size:1.1rem;background:rgba(43,33,26,.85)}
+.simpad button:active{background:var(--humus2)}
+.simpad .up{grid-column:2;grid-row:1}.simpad .l{grid-column:1;grid-row:2}.simpad .dn{grid-column:2;grid-row:2}.simpad .r{grid-column:3;grid-row:2}
+
+.dock{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:.5rem;padding:.4rem 1.2rem calc(.9rem + var(--sab))}
+.dock button{display:flex;flex-direction:column;align-items:center;gap:.3rem;font-size:.82rem;color:var(--fog);min-height:56px;justify-content:flex-end}
+.dock svg{width:30px;height:30px;stroke:var(--lichen);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dock .eco{width:92px;height:92px;border-radius:50%;border:1.5px solid var(--lichen);justify-content:center;color:var(--lichen);font:italic 500 1.25rem var(--serif);gap:0;background:radial-gradient(circle at 50% 50%,rgba(217,220,203,.1),transparent 70%)}
+.dock .eco:active{background:rgba(217,220,203,.18)}
+.dock .side:active svg{stroke:var(--chant)}
+
+.scrim{position:fixed;inset:0;background:rgba(12,9,7,.55);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+.scrim.on{opacity:1;pointer-events:auto}
+
+.twin,.sheet{position:fixed;z-index:30;background:var(--humus);visibility:hidden;overflow:auto;-webkit-overflow-scrolling:touch;
+  transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s .32s;-webkit-user-select:text;user-select:text}
+.twin.on,.sheet.on{visibility:visible;transform:none!important;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.twin{padding:calc(1rem + var(--sat)) 1.2rem calc(1.1rem + var(--sab));display:flex;flex-direction:column;gap:.85rem}
+.twin[data-side=right]{top:0;bottom:0;right:0;width:min(88vw,390px);transform:translateX(105%);border-left:1px solid rgba(217,220,203,.18)}
+.twin[data-side=left]{top:0;bottom:0;left:0;width:min(88vw,390px);transform:translateX(-105%);border-right:1px solid rgba(217,220,203,.18)}
+.twin[data-side=top]{top:0;left:0;right:0;max-height:82vh;transform:translateY(-105%);border-bottom:1px solid rgba(217,220,203,.18)}
+.twin[data-side=bottom]{bottom:0;left:0;right:0;max-height:82vh;transform:translateY(105%);border-top:1px solid rgba(217,220,203,.18)}
+.sheet{left:0;right:0;bottom:0;max-height:88vh;transform:translateY(105%);border-top:1px solid rgba(217,220,203,.18);
+  padding:1.1rem 1.2rem calc(1.2rem + var(--sab));display:flex;flex-direction:column;gap:.9rem}
+.sheet.tall{height:88vh}
+@media (min-width:720px){.sheet{left:50%;right:auto;width:560px;margin-left:-280px}}
+
+.head{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.head h2{margin:0;font:italic 500 1.45rem/1.2 var(--serif)}
+.x{min-width:44px;min-height:44px;font-size:1.5rem;line-height:1;color:var(--fog);margin:-.4rem -.6rem 0 0}
+.name-input{width:100%;background:transparent;border:0;border-bottom:1px solid rgba(217,220,203,.3);padding:.3rem 0;font:italic 500 1.45rem/1.2 var(--serif);color:var(--lichen);border-radius:0}
+.name-input::placeholder{color:rgba(217,220,203,.4)}
+.meta{color:var(--fog);font-size:.92rem;margin:0}
+.state{font-weight:600}
+.state[data-k=pronto]{color:var(--chant)} .state[data-k=riposo]{color:var(--moss)} .state[data-k=nuovo]{color:var(--lichen)}
+.where{display:flex;align-items:center;gap:.8rem;font-size:1.05rem}
+.needle{width:38px;height:38px;flex:none;transition:transform .2s linear}
+.needle path{fill:var(--chant)}
+.photo{width:100%;max-height:34vh;object-fit:cover;border-radius:4px;background:var(--humus2)}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.btn{min-height:48px;padding:.6rem 1rem;border:1px solid rgba(217,220,203,.4);border-radius:999px;font-size:.98rem;color:var(--lichen);display:inline-flex;align-items:center;justify-content:center;gap:.5rem;text-decoration:none}
+.btn:active{background:var(--humus2)}
+.btn.primary{background:var(--chant);border-color:var(--chant);color:#231805;font-weight:600}
+.btn.primary:active{background:#dca02f}
+.btn.danger{border-color:rgba(207,90,63,.7);color:#f0a492}
+.btn[aria-pressed=true]{background:var(--lichen);color:var(--bark);border-color:var(--lichen)}
+.btn[disabled]{opacity:.45;cursor:default}
+.field{display:flex;align-items:center;gap:.6rem;font-size:.95rem;color:var(--fog)}
+.field input[type=number]{width:4.2rem;min-height:44px;background:var(--humus2);border:1px solid rgba(217,220,203,.25);border-radius:8px;padding:.3rem .5rem;color:var(--lichen)}
+.key-input{width:100%;min-height:48px;background:var(--humus2);border:1px solid rgba(217,220,203,.3);border-radius:10px;padding:.5rem .8rem;color:var(--lichen);font-size:1rem}
+.note{font-size:.86rem;color:var(--fog);margin:0}
+.msg{font-size:.92rem;margin:0;min-height:1.3em}
+.msg.bad{color:#f0a492}.msg.ok{color:var(--moss)}
+.thumb{width:56px;height:56px;object-fit:cover;border-radius:4px}
+h3{font:600 .95rem/1.3 var(--sans);margin:.6rem 0 0;color:var(--lichen)}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.list button{width:100%;text-align:left;padding:.7rem 0;border-bottom:1px solid rgba(217,220,203,.12);display:block;min-height:56px}
+.list b{display:block;font:italic 500 1.12rem/1.25 var(--serif)}
+.list span{font-size:.86rem;color:var(--fog)}
+.empty{color:var(--fog);margin:.4rem 0}
+.sets{display:flex;flex-direction:column;gap:.55rem}
+.set{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.set > span{font-size:.95rem}
+.set small{display:block;color:var(--fog);font-size:.8rem}
+.set .btn{min-width:92px;flex:none}
+
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(7.2rem + var(--sat));z-index:60;width:max-content;max-width:min(92vw,460px);
+  background:var(--lichen);color:var(--bark);padding:.65rem 1rem;border-radius:12px;font-size:.92rem;opacity:0;pointer-events:none;transition:opacity .25s;text-align:center}
+#toast.on{opacity:1}
+
+.gate{position:fixed;inset:0;z-index:80;background:var(--bark);display:flex;flex-direction:column;justify-content:center;gap:1.1rem;
+  padding:calc(1.5rem + var(--sat)) 1.6rem calc(1.5rem + var(--sab));overflow:auto;-webkit-user-select:text;user-select:text}
+.gate > *{max-width:30rem;width:100%;margin-left:auto;margin-right:auto}
+.gate h1{font:italic 600 clamp(3.4rem,17vw,5.6rem)/.95 var(--serif);margin:0;letter-spacing:-.01em}
+.gate .lead{font-size:1.12rem;margin:0}
+.gate dl{margin:.2rem 0;display:grid;gap:.75rem}
+.gate dt{font:italic 500 1.15rem var(--serif);color:var(--chant)}
+.gate dd{margin:0;color:var(--fog);font-size:.96rem}
+.gate .btn{align-self:stretch}
+.linkish{color:var(--fog);text-decoration:underline;text-underline-offset:4px;min-height:44px;font-size:.95rem}
+
+@media (prefers-reduced-motion:reduce){.twin,.sheet,.scrim,#toast,.needle{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="app" inert>
+  <header class="hud">
+    <span class="wordmark">Fiuto</span>
+    <div class="chips">
+      <button id="chipGps" type="button" aria-label="Stato della posizione"></button>
+      <span id="chipHead" aria-label="Direzione verso cui punti"></span>
+    </div>
+  </header>
+
+  <main class="stage">
+    <canvas id="radar" role="img" aria-label="Radar dei tuoi posti. L'elenco completo, con distanza e direzione, è nello Zaino."></canvas>
+    <div class="lockline" id="lock" aria-live="polite"></div>
+    <button class="zoom" id="zoom" type="button"></button>
+    <div class="simpad" id="simpad" hidden>
+      <button class="up" type="button" id="simUp" aria-label="Cammina avanti di 10 metri">▲</button>
+      <button class="l" type="button" id="simL" aria-label="Gira a sinistra">⟲</button>
+      <button class="dn" type="button" id="simDn" aria-label="Cammina indietro di 10 metri">▼</button>
+      <button class="r" type="button" id="simR" aria-label="Gira a destra">⟳</button>
+    </div>
+  </main>
+
+  <nav class="dock" aria-label="Azioni">
+    <button class="side" id="btnMark" type="button">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v15M10 13l6 6 6-6M6 26h20"/></svg>
+      Timbro
+    </button>
+    <button class="eco" id="btnPing" type="button" aria-label="Eco: fai rispondere i posti">Eco</button>
+    <button class="side" id="btnBag" type="button">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 12h14l2 14H7zM12 12V9a4 4 0 0 1 8 0v3M12 19h8"/></svg>
+      Zaino
+    </button>
+  </nav>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<!-- Il gemello di un posto: entra dal lato dello schermo in cui il posto si trova davvero -->
+<section class="twin" id="twin" data-side="right" inert aria-label="Scheda del posto">
+  <div class="head">
+    <input class="name-input" id="twName" maxlength="80" aria-label="Nome del posto" autocomplete="off">
+    <button class="x" type="button" data-close aria-label="Chiudi">×</button>
+  </div>
+  <div class="where">
+    <svg class="needle" id="twNeedle" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l8 30-8-6-8 6z"/></svg>
+    <span id="twDir"></span>
+  </div>
+  <p class="meta"><span id="twCat"></span>, <span class="state" id="twState"></span></p>
+  <img class="photo" id="twPhoto" alt="Foto scattata quando hai piantato il posto" hidden>
+  <div class="row">
+    <button class="btn primary" type="button" id="twVisit">Segna visita oggi</button>
+    <button class="btn" type="button" id="twFollow" aria-pressed="false">Segui il fiuto</button>
+    <button class="btn" type="button" id="twListen" hidden>Ascolta la nota</button>
+  </div>
+  <label class="field">Torna pronto dopo <input type="number" id="twCycle" min="0" max="365" inputmode="numeric"> giorni <span class="note">(0: nessun ciclo)</span></label>
+  <p class="meta" id="twLog"></p>
+  <div class="row"><button class="btn danger" type="button" id="twDelete">Elimina il posto</button></div>
+</section>
+
+<!-- Timbro: pianta un posto qui. Sale dal basso: è la terra sotto i tuoi piedi -->
+<section class="sheet" id="mark" inert aria-label="Pianta un posto qui">
+  <div class="head"><h2>Pianta un posto qui</h2><button class="x" type="button" data-close aria-label="Annulla">×</button></div>
+  <input class="name-input" id="mkName" maxlength="80" placeholder="Come lo chiami?" aria-label="Nome del posto" autocomplete="off">
+  <div class="row" id="mkCats" role="group" aria-label="Che cosa hai trovato"></div>
+  <div class="row">
+    <label class="btn" for="mkFile">Scatta una foto</label>
+    <input type="file" id="mkFile" accept="image/*" capture="environment" hidden>
+    <img class="thumb" id="mkThumb" alt="Anteprima della foto" hidden>
+    <button class="btn" type="button" id="mkRec">Registra il nome a voce</button>
+  </div>
+  <p class="msg" id="mkMsg" aria-live="polite"></p>
+  <p class="note" id="mkFix"></p>
+  <div class="row"><button class="btn primary" type="button" id="mkSave">Pianta qui</button></div>
+</section>
+
+<!-- Sblocco -->
+<section class="sheet" id="pay" inert aria-label="Sblocca i posti illimitati">
+  <div class="head"><h2 id="payTitle"></h2><button class="x" type="button" data-close aria-label="Chiudi">×</button></div>
+  <p class="meta" id="payLead"></p>
+  <div class="row"><a class="btn primary" id="payBuy" target="_blank" rel="noopener noreferrer"></a></div>
+  <p class="note" id="payDemo" hidden></p>
+  <label class="note" for="payKey">Hai già la chiave? Incollala qui.</label>
+  <input class="key-input" id="payKey" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Chiave di licenza">
+  <div class="row"><button class="btn" type="button" id="payGo">Attiva la chiave</button></div>
+  <p class="msg" id="payMsg" aria-live="polite"></p>
+  <p class="note" id="payPriv"></p>
+</section>
+
+<!-- Zaino: elenco dei posti, impostazioni, copie -->
+<section class="sheet tall" id="bag" inert aria-label="Zaino">
+  <div class="head"><h2>Zaino</h2><button class="x" type="button" data-close aria-label="Chiudi">×</button></div>
+  <p class="meta" id="bagCount"></p>
+  <ul class="list" id="bagList"></ul>
+  <h3>Come lo usi</h3>
+  <div class="sets" id="bagSets"></div>
+  <h3>Copie di sicurezza</h3>
+  <p class="note">I posti vivono solo in questo browser. Se cancelli i suoi dati li perdi: tieni una copia.</p>
+  <div class="row">
+    <button class="btn" type="button" id="bagExport">Salva una copia</button>
+    <label class="btn" for="bagFile">Ripristina da una copia</label>
+    <input type="file" id="bagFile" accept="application/json,.json,.fiuto" hidden>
+  </div>
+  <p class="note" id="bagStore"></p>
+  <h3>Licenza</h3>
+  <p class="meta" id="bagLic"></p>
+  <div class="row"><button class="btn" type="button" id="bagLicBtn"></button></div>
+  <h3>Cosa esce dal telefono</h3>
+  <p class="note" id="bagPriv"></p>
+  <p class="note" id="bagVer"></p>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<section class="gate" id="gate" aria-label="Benvenuto">
+  <h1>Fiuto</h1>
+  <p class="lead">Il radar dei tuoi posti segreti. Restano sul telefono: niente account, niente mappa online, nessuno che guarda.</p>
+  <dl>
+    <div><dt>Timbra</dt><dd>Tieni il telefono piatto sopra ciò che hai trovato, abbassalo di colpo e fermati. Il posto è piantato.</dd></div>
+    <div><dt>Chiama l'eco</dt><dd>Due colpetti sul telefono: ogni posto risponde dalla sua direzione, prima i più vicini.</dd></div>
+    <div><dt>Punta</dt><dd>Gira il telefono come una bacchetta. Il posto che hai davanti si fa sentire.</dd></div>
+  </dl>
+  <button class="btn primary" type="button" id="gateGo">Entra nel bosco</button>
+  <button class="linkish" type="button" id="gateSim">Prova la simulazione, senza GPS</button>
+  <p class="note">Meglio con gli auricolari: i suoni arrivano da destra, da sinistra, da dietro.</p>
+</section>
+
+<script>
+'use strict';
+/* =====================================================================
+   Fiuto v0.1 — radar privato dei posti. Nessun server nostro, nessuna
+   libreria esterna, nessuna richiesta di rete tranne l'attivazione
+   della licenza presso il merchant of record scelto qui sotto.
+   ===================================================================== */
+const CONFIG = {
+  VERSION: '0.1.0',
+  FREE_SPOTS: 5,
+  PRICE_LABEL: '14,99 €',
+  LICENSE: {
+    provider: 'polar',                 // 'polar' oppure 'lemonsqueezy'
+    checkoutUrl: '',                   // link al checkout ospitato dal merchant of record
+    polar: { organizationId: '', benefitId: '', requiresActivation: true },
+    lemonsqueezy: { storeId: 0, productId: 0 },
+    demoKey: 'FIUTO-DEMO',             // SOLO per provare il flusso: metti '' prima del lancio
+    revalidateDays: 30
+  },
+  ARRIVAL_M: 25,                       // raggio entro cui un posto "si apre"
+  LOCK_DEG: 12,                        // semiapertura del cono di puntamento
+  ZOOMS: [100, 500, 2000, 10000],      // raggio del radar, in metri
+  SIM_START: { lat: 44.5, lon: 10.5 }
+};
+
+const CATS = {
+  funghi:  { label: 'Funghi',  cycle: 7,  freq: 440.00, wave: 'sine' },
+  tartufi: { label: 'Tartufi', cycle: 10, freq: 329.63, wave: 'triangle' },
+  erbe:    { label: 'Erbe',    cycle: 14, freq: 523.25, wave: 'sine' },
+  pesca:   { label: 'Pesca',   cycle: 3,  freq: 587.33, wave: 'triangle' },
+  altro:   { label: 'Altro',   cycle: 0,  freq: 392.00, wave: 'square' }
+};
+
+const S = {
+  started: false, sim: false, simForced: false,
+  pos: null, acc: null, heading: 0, targetHeading: 0, hasCompass: false, geoErr: 0,
+  spots: [], realSpots: null,
+  zoomIdx: 0, lockId: null, inside: new Set(), flash: new Map(),
+  pingAt: -1e9, lastDraw: 0, dirty: true, hits: [], lastPlan: [], focusIdx: -1,
+  license: null, licensed: false, persisted: null,
+  set: { sound: true, gestures: true, sens: 1, earbuds: false, tts: true, autoVoice: false },
+  lastCat: 'funghi', silence: null, wl: null
+};
+
+const $ = id => document.getElementById(id);
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const norm180 = d => ((d % 360) + 540) % 360 - 180;
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+const vibrate = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+
+/* ---------- geometria sulla sfera ---------- */
+const EARTH = 6371000;
+function dist(a, b) {
+  const dp = rad(b.lat - a.lat), dl = rad(b.lon - a.lon);
+  const h = Math.sin(dp / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dl / 2) ** 2;
+  return 2 * EARTH * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function bearing(a, b) {
+  const p1 = rad(a.lat), p2 = rad(b.lat), dl = rad(b.lon - a.lon);
+  const y = Math.sin(dl) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+  return (deg(Math.atan2(y, x)) + 360) % 360;
+}
+function move(a, brg, m) {
+  const d = m / EARTH, t = rad(brg), p1 = rad(a.lat), l1 = rad(a.lon);
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(t));
+  const l2 = l1 + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+  return { lat: deg(p2), lon: deg(l2) };
+}
+/* Direzione bussola (0 = nord, senso orario) dagli angoli di DeviceOrientation.
+   Telefono piatto: direzione del bordo superiore. Telefono in piedi: direzione del retro. */
+function headingFromEuler(alpha, beta, gamma) {
+  const a = rad(alpha || 0), b = rad(beta || 0), g = rad(gamma || 0);
+  const cA = Math.cos(a), sA = Math.sin(a), cB = Math.cos(b), sB = Math.sin(b), cG = Math.cos(g), sG = Math.sin(g);
+  let east, north;
+  const ab = Math.abs(beta || 0);
+  if (ab <= 60 || ab >= 120) { east = -cB * sA; north = cB * cA; }
+  else { east = -cA * sG - sA * sB * cG; north = -sA * sG + cA * sB * cG; }
+  return (deg(Math.atan2(east, north)) + 360) % 360;
+}
+function fmtDist(d) {
+  if (d < 50) return Math.round(d) + ' m';
+  if (d < 1000) return (Math.round(d / 5) * 5) + ' m';
+  return (d / 1000).toFixed(d < 10000 ? 1 : 0).replace('.', ',') + ' km';
+}
+function dirWord(rel) {
+  const i = Math.round((((rel % 360) + 360) % 360) / 45) % 8;
+  return ['davanti', 'davanti a destra', 'a destra', 'dietro a destra', 'dietro', 'dietro a sinistra', 'a sinistra', 'davanti a sinistra'][i];
+}
+const wind = h => ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(h / 45) % 8];
+function sideOf(rel) { const a = Math.abs(rel); return a <= 45 ? 'top' : a >= 135 ? 'bottom' : rel > 0 ? 'right' : 'left'; }
+
+/* ---------- stato del gemello ---------- */
+function statusOf(sp, now) {
+  now = now || Date.now();
+  if (!sp.lastVisit) return { k: 'nuovo', label: 'mai visitato' };
+  const days = Math.floor((now - sp.lastVisit) / 864e5), c = sp.cycle | 0;
+  const ago = days === 0 ? 'oggi' : days === 1 ? 'ieri' : days + ' giorni fa';
+  if (c <= 0) return { k: 'riposo', label: 'visitato ' + ago };
+  if (days >= c) return { k: 'pronto', label: 'pronto, ultima visita ' + ago };
+  const left = c - days;
+  return { k: 'riposo', label: 'a riposo, pronto tra ' + left + (left === 1 ? ' giorno' : ' giorni') };
+}
+function relOf(sp) {
+  const d = dist(S.pos, sp), brg = bearing(S.pos, sp);
+  return { sp, d, brg, rel: norm180(brg - S.heading), st: statusOf(sp) };
+}
+function rels() { return S.pos ? S.spots.map(relOf).sort((a, b) => a.d - b.d) : []; }
+const ownCount = () => S.spots.filter(s => !s.demo).length;
+
+/* ---------- memoria locale (IndexedDB, con ripiego in memoria) ---------- */
+const DB = (() => {
+  let db = null, useMem = false;
+  const mem = { spots: new Map(), kv: new Map() };
+  function open() {
+    return new Promise(res => {
+      let done = false;
+      const fin = m => { if (!done) { done = true; useMem = m; res(); } };
+      setTimeout(() => fin(true), 2500);
+      try {
+        const rq = indexedDB.open('fiuto', 1);
+        rq.onupgradeneeded = () => { const d = rq.result; d.createObjectStore('spots', { keyPath: 'id' }); d.createObjectStore('kv'); };
+        rq.onsuccess = () => { if (done) { try { rq.result.close(); } catch (e) {} return; } db = rq.result; fin(false); };
+        rq.onerror = () => fin(true);
+        rq.onblocked = () => fin(true);
+      } catch (e) { fin(true); }
+    });
+  }
+  function tx(store, mode, fn) {
+    return new Promise((res, rej) => {
+      let rq;
+      try { const t = db.transaction(store, mode); rq = fn(t.objectStore(store)); t.oncomplete = () => res(rq ? rq.result : undefined); t.onerror = t.onabort = () => rej(t.error); }
+      catch (e) { rej(e); }
+    });
+  }
+  return {
+    open,
+    get persistent() { return !useMem; },
+    allSpots: () => useMem ? Promise.resolve([...mem.spots.values()]) : tx('spots', 'readonly', s => s.getAll()),
+    putSpot: sp => useMem ? (mem.spots.set(sp.id, sp), Promise.resolve()) : tx('spots', 'readwrite', s => s.put(sp)),
+    delSpot: id => useMem ? (mem.spots.delete(id), Promise.resolve()) : tx('spots', 'readwrite', s => s.delete(id)),
+    get: k => useMem ? Promise.resolve(mem.kv.get(k)) : tx('kv', 'readonly', s => s.get(k)),
+    set: (k, v) => useMem ? (mem.kv.set(k, v), Promise.resolve()) : tx('kv', 'readwrite', s => s.put(v, k))
+  };
+})();
+async function saveSpot(sp) {
+  if (S.sim) return true;                       // in simulazione nulla viene scritto
+  try { await DB.putSpot(sp); return true; }
+  catch (e) { toast('Non riesco a salvare: lo spazio del browser è pieno o bloccato.'); return false; }
+}
+
+/* ---------- suono: ogni cosa ha una voce e una direzione ---------- */
+const Snd = (() => {
+  let ctx = null, master = null, noiseBuf = null;
+  const live = [];
+  function init() {
+    if (ctx) return ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { ctx = new AC(); } catch (e) { ctx = null; return null; }
+    master = ctx.createGain(); master.gain.value = S.set.sound ? 0.9 : 0; master.connect(ctx.destination);
+    return ctx;
+  }
+  function resume() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
+  function setMuted() { if (master) master.gain.value = S.set.sound ? 0.9 : 0; }
+  function place(v) {
+    const th = rad(norm180(v.brg - S.heading)), x = Math.sin(th) * 2, z = -Math.cos(th) * 2, p = v.pan;
+    if (p.positionX) { p.positionX.value = x; p.positionY.value = 0; p.positionZ.value = z; } else p.setPosition(x, 0, z);
+    v.lp.frequency.value = Math.abs(th) > Math.PI / 2 ? 1500 : 11000;   // dietro di te il suono è più scuro
+  }
+  function chain(brg, until) {
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 11000;
+    if (brg == null) { lp.connect(master); return lp; }
+    const pan = ctx.createPanner(); pan.panningModel = 'HRTF'; pan.distanceModel = 'linear'; pan.rolloffFactor = 0;
+    lp.connect(pan); pan.connect(master);
+    const v = { pan, lp, brg, until }; place(v); live.push(v);
+    return lp;
+  }
+  function frame() {
+    if (!ctx || !live.length) return;
+    const t = ctx.currentTime;
+    for (let i = live.length - 1; i >= 0; i--) {
+      if (live[i].until < t) { try { live[i].pan.disconnect(); } catch (e) {} live.splice(i, 1); } else place(live[i]);
+    }
+  }
+  function note(o) {
+    const osc = ctx.createOscillator(), env = ctx.createGain();
+    osc.type = o.wave || 'sine'; osc.frequency.setValueAtTime(o.f, o.t);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, o.t + o.dur);
+    env.gain.setValueAtTime(0.0001, o.t);
+    env.gain.exponentialRampToValueAtTime(Math.max(0.0002, o.g), o.t + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, o.t + o.dur);
+    osc.connect(env); env.connect(o.out || chain(o.brg, o.t + o.dur + 0.15));
+    osc.start(o.t); osc.stop(o.t + o.dur + 0.05);
+  }
+  function noise(o) {
+    if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), env = ctx.createGain();
+    src.buffer = noiseBuf; bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(o.f0, o.t); bp.frequency.exponentialRampToValueAtTime(o.f1, o.t + o.dur);
+    env.gain.setValueAtTime(0.0001, o.t); env.gain.exponentialRampToValueAtTime(o.g, o.t + o.dur * 0.3); env.gain.exponentialRampToValueAtTime(0.0001, o.t + o.dur);
+    src.connect(bp); bp.connect(env); env.connect(chain(o.brg, o.t + o.dur + 0.15));
+    src.start(o.t); src.stop(o.t + o.dur + 0.05);
+  }
+  /* La voce di un posto: il timbro dice che cosa c'è, la forma dice in che stato è. */
+  function echo(it, when, g) {
+    const c = CATS[it.sp.cat] || CATS.altro, out = chain(it.brg, when + 0.9), k = c.wave === 'square' ? 0.35 : 1;
+    if (it.st.k === 'pronto') { note({ f: c.freq, wave: c.wave, t: when, dur: 0.16, g: 0.55 * g * k, out }); note({ f: c.freq * 1.5, wave: c.wave, t: when + 0.1, dur: 0.3, g: 0.6 * g * k, out }); }
+    else if (it.st.k === 'nuovo') { note({ f: c.freq, wave: c.wave, t: when, dur: 0.3, g: 0.5 * g * k, out }); note({ f: c.freq * 2, wave: 'sine', t: when, dur: 0.22, g: 0.18 * g, out }); }
+    else note({ f: c.freq * 0.5, wave: c.wave, t: when, dur: 0.34, g: 0.4 * g * k, out });
+  }
+  /* Eco: i posti rispondono in ordine di distanza. Il ritardo cresce col logaritmo dei metri. */
+  function plan(list) {
+    const out = []; let last = 0.12;
+    for (const it of list) {
+      let at = 0.3 + 0.5 * Math.log10(1 + it.d / 10);
+      if (at < last + 0.2) at = last + 0.2;
+      last = at;
+      out.push({ id: it.sp.id, at, gain: Math.max(0.25, 1 - 0.2 * Math.log10(1 + it.d / 10)) });
+    }
+    return out;
+  }
+  function ping(list) {
+    const p = plan(list), c = init();
+    if (c) {
+      resume();
+      const t = c.currentTime + 0.03;
+      note({ f: 1500, to: 500, t, dur: 0.11, g: 0.3, brg: null });
+      list.forEach((it, i) => echo(it, t + p[i].at, p[i].gain));
+    }
+    return p;
+  }
+  function one(it) { const c = init(); if (!c) return; resume(); echo(it, c.currentTime + 0.02, 1); }
+  function tick(brg, align) {
+    const c = init(); if (!c) return; resume();
+    const t = c.currentTime + 0.01, f = 500 + 700 * align;
+    note({ f, t, dur: 0.07, g: 0.34, brg, wave: 'triangle' });
+    if (align > 0.85) note({ f: f * 2, t: t + 0.05, dur: 0.07, g: 0.22, brg, wave: 'triangle' });
+  }
+  async function playBlob(blob, brg) {
+    const c = init(); if (!c || !blob) return false;
+    resume();
+    try {
+      const ab = await blob.arrayBuffer();
+      const buf = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej));
+      const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; g.gain.value = 1.4;
+      src.connect(g); g.connect(chain(brg, c.currentTime + buf.duration + 0.3)); src.start();
+      return true;
+    } catch (e) { return false; }
+  }
+  function sfx(name, brg) {
+    const c = init(); if (!c) return; resume();
+    const t = c.currentTime + 0.01, b = brg == null ? null : brg;
+    const N = (f, dur, g, o) => note(Object.assign({ f, dur, g, t: t + ((o && o.dt) || 0), brg: b }, o || {}));
+    switch (name) {
+      case 'enter': N(196, .5, .3); N(293.66, .6, .25, { dt: .12 }); N(392, .8, .22, { dt: .24 }); break;
+      case 'lock': N(1320, .05, .16, { wave: 'triangle' }); break;
+      case 'zoom': N(330 + 110 * S.zoomIdx, .09, .22, { wave: 'triangle' }); break;
+      case 'mark': N(140, .22, .5, { to: 70 }); break;
+      case 'plant': N(98, .3, .55, { to: 60 }); N(392, .25, .3, { dt: .16 }); N(587.33, .4, .3, { dt: .3 }); break;
+      case 'visit': N(523.25, .14, .32, { wave: 'triangle' }); N(783.99, .36, .32, { wave: 'triangle', dt: .12 }); break;
+      case 'open': noise({ t, dur: .28, g: .22, brg: b, f0: 500, f1: 2600 }); break;
+      case 'close': noise({ t, dur: .18, g: .14, brg: b, f0: 2200, f1: 500 }); break;
+      case 'delete': N(440, .4, .3, { to: 110 }); break;
+      case 'error': N(150, .14, .13, { wave: 'square' }); N(120, .2, .13, { wave: 'square', dt: .16 }); break;
+      case 'pay': N(440, .16, .26); N(554.37, .3, .26, { dt: .16 }); break;
+      case 'unlock': [392, 493.88, 587.33, 783.99].forEach((f, i) => N(f, .3, .3, { dt: i * .09, wave: 'triangle' })); break;
+      case 'toggle': N(660, .06, .18, { wave: 'triangle' }); break;
+      case 'step': noise({ t, dur: .06, g: .08, brg: null, f0: 300, f1: 200 }); break;
+      case 'rec': N(880, .1, .22); break;
+      case 'recEnd': N(660, .1, .22); break;
+      case 'photo': noise({ t, dur: .07, g: .18, brg: null, f0: 3000, f1: 1500 }); break;
+    }
+  }
+  return { init, resume, setMuted, frame, ping, plan, one, tick, playBlob, sfx, get state() { return ctx ? ctx.state : 'none'; } };
+})();
+const sfx = (n, b) => Snd.sfx(n, b);
+
+/* Voce sintetica: solo voci installate sul dispositivo, mai voci di rete. */
+function say(text) {
+  if (!S.set.tts || !S.set.sound || !('speechSynthesis' in window)) return false;
+  try {
+    const v = speechSynthesis.getVoices().find(x => x.localService && /^it/i.test(x.lang));
+    if (!v) return false;
+    const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    return true;
+  } catch (e) { return false; }
+}
+
+let toastT = 0;
+function toast(msg, ms) {
+  const n = $('toast'); n.textContent = msg; n.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove('on'), ms || 3800);
+}
+
+/* ---------- gesti di movimento: doppio colpetto ed "timbro" ---------- */
+const Motion = (() => {
+  let gx = 0, gy = 0, gz = 9.81, g = 9.81, prev = 9.81, n = 0;
+  let phase = 0, lowStart = 0, tLow = 0, tHigh = 0, quiet = 0, lastSpike = 0, first = 0, cool = 0;
+  function feed(x, y, z, t) {
+    n++;
+    const mag = Math.hypot(x, y, z), jerk = Math.abs(mag - prev); prev = mag;
+    const k = [1.3, 1, 0.75][S.set.sens] || 1;
+    if (Math.abs(mag - g) < 1.5) { gx += (x - gx) * .08; gy += (y - gy) * .08; gz += (z - gz) * .08; g += (mag - g) * .05; }
+    if (n < 20 || t < cool) return null;
+    const flat = Math.abs(gz) > 0.85 * Math.hypot(gx, gy, gz);
+    /* timbro: telefono piatto che scende (peso apparente giù), si arresta (su) e resta fermo */
+    if (phase === 0) {
+      if (flat && mag < g - 2.5 * k) { if (!lowStart) lowStart = t; else if (t - lowStart >= 70) { phase = 1; tLow = t; lowStart = 0; first = 0; } }
+      else lowStart = 0;
+    } else if (phase === 1) {
+      if (t - tLow > 700) phase = 0;
+      else if (mag > g + 3 * k) { phase = 2; tHigh = t; quiet = 0; }
+    } else if (phase === 2) {
+      if (t - tHigh > 1300) phase = 0;
+      else if (Math.abs(mag - g) < 1.6) { if (!quiet) quiet = t; else if (t - quiet >= 300) { phase = 0; cool = t + 1500; first = 0; return 'dip'; } }
+      else quiet = 0;
+    }
+    /* doppio colpetto: due scatti secchi a 110–380 ms l'uno dall'altro */
+    if (phase === 0 && !lowStart && jerk > 3.2 * k && t - lastSpike > 90) {
+      lastSpike = t;
+      if (first && t - first >= 110 && t - first <= 380) { first = 0; cool = t + 700; return 'knock'; }
+      first = t;
+    }
+    if (first && t - first > 380) first = 0;
+    return null;
+  }
+  function reset() { gx = gy = 0; gz = g = prev = 9.81; n = 0; phase = lowStart = first = cool = lastSpike = 0; }
+  return { feed, reset };
+})();
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null || !S.started || !S.set.gestures || Ov.cur) return;
+  const ev = Motion.feed(a.x, a.y, a.z, performance.now());
+  if (ev === 'knock') doPing('colpetti');
+  else if (ev === 'dip') Mark.open('timbro');
+}
+
+/* ---------- sensori ---------- */
+function onOrient(e) {
+  if (S.sim) return;
+  let h = null;
+  if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) h = e.webkitCompassHeading;
+  else if (e.absolute === true && e.alpha != null) h = headingFromEuler(e.alpha, e.beta, e.gamma);
+  if (h == null) return;
+  S.hasCompass = true; S.targetHeading = h;
+}
+function startGeo() {
+  if (S.geoStarted) return;
+  S.geoStarted = true;
+  if (!('geolocation' in navigator)) { enableSim(true, false); return; }
+  navigator.geolocation.watchPosition(p => {
+    if (S.simForced) return;
+    if (S.sim) enableSim(false);
+    const c = p.coords;
+    S.pos = { lat: c.latitude, lon: c.longitude }; S.acc = c.accuracy; S.geoErr = 0;
+    if (!S.hasCompass && typeof c.heading === 'number' && !isNaN(c.heading) && c.speed > 0.6) S.targetHeading = c.heading;
+    Mark.fix(S.pos, S.acc);
+    onMoved();
+  }, err => {
+    S.geoErr = err.code;
+    if (err.code === 1 && !S.sim) { enableSim(true, false); toast('Posizione non concessa: sei in simulazione. Per usare Fiuto nel bosco, consenti la posizione a questo sito.', 6000); }
+    updateHud();
+  }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
+}
+async function wake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') S.wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
+
+/* ---------- simulazione: per provare senza GPS né bussola ---------- */
+function demoSpots() {
+  const o = S.pos, now = Date.now(), day = 864e5;
+  const mk = (brg, m, cat, name, last) => Object.assign(move(o, brg, m), { id: uid(), name, cat, cycle: CATS[cat].cycle, createdAt: now - 30 * day, lastVisit: last, visits: last ? [last] : [], photo: null, voice: null, demo: true });
+  return [
+    mk(30, 60, 'funghi', 'Porcini del faggio storto', now - 9 * day),
+    mk(300, 180, 'tartufi', 'Tartufaia del nocciolo', now - 2 * day),
+    mk(140, 420, 'erbe', 'Asparagi del muretto', null),
+    mk(220, 1500, 'pesca', 'Buca del ponte vecchio', now - 5 * day)
+  ];
+}
+async function enableSim(on, forced) {
+  if (on === S.sim) return;
+  S.sim = on; S.simForced = !!forced && on;
+  $('simpad').hidden = !on;
+  Trail.stop(); S.inside.clear(); S.lockId = null;
+  if (on) {
+    S.realSpots = S.spots;
+    S.pos = Object.assign({}, CONFIG.SIM_START); S.acc = 5; S.heading = S.targetHeading = 0;
+    S.spots = demoSpots();
+    toast('Simulazione: gira e cammina con le frecce. Qui nulla viene salvato.', 5200);
+  } else {
+    S.spots = S.realSpots || []; S.realSpots = null; S.pos = null; S.acc = null;
+  }
+  onMoved();
+}
+function simMove(m) { if (!S.sim) return; S.pos = move(S.pos, S.targetHeading, m); sfx('step'); onMoved(); }
+function simTurn(d) { if (!S.sim) return; S.targetHeading = (S.targetHeading + d + 360) % 360; S.dirty = true; }
+
+/* ---------- eco ---------- */
+function doPing(src) {
+  if (!S.pos) { toast('Aspetto la posizione: serve un attimo di cielo aperto.'); sfx('error'); return []; }
+  const list = rels().filter(r => r.d <= 20000).slice(0, 7);
+  S.pingAt = performance.now();
+  const plan = Snd.ping(list);
+  plan.forEach(p => setTimeout(() => { S.flash.set(p.id, performance.now() + 520); vibrate(14); }, p.at * 1000));
+  if (!list.length) toast('Nessun posto risponde. Pianta il primo con Timbro.');
+  S.lastPlan = plan; S.lastPingSrc = src || 'tasto';
+  return plan;
+}
+function speakNearest(step) {
+  const list = rels(); if (!list.length) return;
+  S.focusIdx = ((S.focusIdx + step) % list.length + list.length) % list.length;
+  const r = list[S.focusIdx];
+  Snd.one(r); S.flash.set(r.sp.id, performance.now() + 900);
+  say(r.sp.name + ', ' + dirWord(r.rel) + ', ' + fmtDist(r.d));
+}
+
+/* ---------- fiuto: una traccia che si stringe quando sei allineato e vicino ---------- */
+const Trail = {
+  id: null, t: 0,
+  start(id) { this.stop(); this.id = id; this.tick(); toast('Segui il fiuto: i battiti si stringono quando ce l\'hai davanti e ti avvicini.', 5000); },
+  stop() { clearTimeout(this.t); this.t = 0; this.id = null; S.dirty = true; },
+  tick() {
+    const sp = S.spots.find(s => s.id === this.id);
+    if (!sp || !S.pos) { this.stop(); return; }
+    const r = relOf(sp);
+    if (r.d < Math.max(8, Math.min(S.acc || 0, 20))) { sfx('visit', r.brg); vibrate([40, 60, 40]); toast('Ci sei: ' + sp.name); this.stop(); Twin.sync(); return; }
+    const align = 1 - Math.min(1, Math.abs(r.rel) / 90);
+    const near = 1 - Math.min(1, Math.log10(1 + r.d / 5) / Math.log10(401));
+    Snd.tick(r.brg, align); if (align > .85) vibrate(12);
+    this.t = setTimeout(() => this.tick(), 1500 - 1150 * (0.55 * near + 0.45 * align));
+  }
+};
+
+/* ---------- finestre: una alla volta ---------- */
+const Ov = {
+  cur: null,
+  open(id) {
+    if (this.cur && this.cur !== id) this.close(true);
+    const n = $(id); this.cur = id;
+    n.removeAttribute('inert'); n.classList.add('on'); $('scrim').classList.add('on');
+    const f = n.querySelector('[data-close]'); if (f) try { f.focus({ preventScroll: true }); } catch (e) {}
+  },
+  close(silent) {
+    if (!this.cur) return;
+    const was = this.cur, n = $(was);
+    n.classList.remove('on'); n.setAttribute('inert', ''); $('scrim').classList.remove('on');
+    this.cur = null;
+    if (was === 'twin') Twin.closed();
+    if (was === 'mark') Mark.closed();
+    if (!silent) sfx('close');
+  }
+};
+
+/* ---------- il gemello di un posto ---------- */
+const Twin = {
+  id: null, timer: 0, url: null, armed: false,
+  get sp() { return S.spots.find(s => s.id === this.id) || null; },
+  open(sp, arrival) {
+    if (!S.pos) return;
+    if (Ov.cur) Ov.close(true);
+    const r = relOf(sp), n = $('twin');
+    n.style.transition = 'none'; n.dataset.side = sideOf(r.rel); void n.offsetWidth; n.style.transition = '';
+    this.id = sp.id; this.armed = false; this.render();
+    Ov.open('twin'); sfx('open', r.brg);
+    setTimeout(() => { if (this.id === sp.id) Snd.one(relOf(sp)); }, 260);
+    if (arrival) { vibrate([30, 50, 30]); setTimeout(() => { if (this.id !== sp.id) return; if (sp.voice) Snd.playBlob(sp.voice, relOf(sp).brg); else say(sp.name + ', ' + dirWord(r.rel) + ', ' + fmtDist(r.d)); }, 750); }
+    clearInterval(this.timer); this.timer = setInterval(() => this.live(), 300);
+  },
+  closed() { clearInterval(this.timer); if (this.url) { URL.revokeObjectURL(this.url); this.url = null; } this.id = null; },
+  render() {
+    const sp = this.sp; if (!sp) return;
+    $('twName').value = sp.name; $('twCat').textContent = (CATS[sp.cat] || CATS.altro).label;
+    $('twCycle').value = sp.cycle | 0;
+    const ph = $('twPhoto');
+    if (this.url) { URL.revokeObjectURL(this.url); this.url = null; }
+    if (sp.photo) { this.url = URL.createObjectURL(sp.photo); ph.src = this.url; ph.hidden = false; } else { ph.hidden = true; ph.removeAttribute('src'); }
+    $('twListen').hidden = !sp.voice;
+    const d = $('twDelete'); d.textContent = 'Elimina il posto'; this.armed = false;
+    this.sync(); this.live();
+  },
+  sync() {
+    const sp = this.sp; if (!sp) return;
+    const st = statusOf(sp), s = $('twState'); s.textContent = st.label; s.dataset.k = st.k;
+    const v = sp.visits ? sp.visits.length : 0;
+    $('twLog').textContent = v === 0 ? 'Nessuna visita registrata.' : v === 1 ? 'Una visita registrata.' : v + ' visite registrate.';
+    $('twFollow').setAttribute('aria-pressed', String(Trail.id === sp.id));
+    S.dirty = true;
+  },
+  live() {
+    const sp = this.sp; if (!sp || !S.pos) return;
+    const r = relOf(sp);
+    $('twDir').textContent = fmtDist(r.d) + ', ' + dirWord(r.rel);
+    $('twNeedle').style.transform = 'rotate(' + r.rel.toFixed(0) + 'deg)';
+  }
+};
+
+/* ---------- timbro: piantare un posto ---------- */
+const Mark = {
+  draft: null, url: null, recBusy: false,
+  open(src) {
+    if (Ov.cur === 'mark') return;
+    if (!S.pos) { toast('Aspetto la posizione: serve un attimo di cielo aperto.'); sfx('error'); return; }
+    if (!S.licensed && ownCount() >= CONFIG.FREE_SPOTS) { Pay.open(); return; }
+    this.draft = { pos: Object.assign({}, S.pos), acc: S.acc, photo: null, voice: null, cat: S.lastCat, src: src || 'tasto' };
+    $('mkName').value = ''; $('mkMsg').textContent = ''; $('mkMsg').className = 'msg';
+    $('mkThumb').hidden = true; $('mkFile').value = ''; $('mkRec').textContent = 'Registra il nome a voce';
+    this.cats(); this.fixLabel();
+    Ov.open('mark'); sfx('mark'); vibrate(30);
+    if (src === 'timbro' && S.set.autoVoice) this.rec();
+  },
+  closed() { this.draft = null; if (this.url) { URL.revokeObjectURL(this.url); this.url = null; } },
+  cats() {
+    const box = $('mkCats'); box.textContent = '';
+    for (const k of Object.keys(CATS)) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = CATS[k].label;
+      b.setAttribute('aria-pressed', String(this.draft.cat === k));
+      b.addEventListener('click', () => { this.draft.cat = k; sfx('toggle'); this.cats(); });
+      box.appendChild(b);
+    }
+  },
+  fix(p, acc) { const d = this.draft; if (d && acc != null && (d.acc == null || acc < d.acc)) { d.pos = Object.assign({}, p); d.acc = acc; this.fixLabel(); } },
+  fixLabel() { const d = this.draft; if (d) $('mkFix').textContent = d.acc != null ? 'Posizione presa con un margine di ' + Math.round(d.acc) + ' m. Resta fermo qualche secondo e migliora.' : 'Posizione presa.'; },
+  async photo(file) {
+    if (!this.draft || !file) return;
+    try {
+      const blob = await shrink(file); this.draft.photo = blob;
+      if (this.url) URL.revokeObjectURL(this.url);
+      this.url = URL.createObjectURL(blob); const t = $('mkThumb'); t.src = this.url; t.hidden = false; sfx('photo');
+    } catch (e) { this.msg('Non riesco a leggere questa foto.', true); }
+  },
+  async rec() {
+    if (!this.draft || this.recBusy) return;
+    this.recBusy = true; const b = $('mkRec');
+    try {
+      sfx('rec'); b.textContent = 'Parla ora…'; this.msg('Registro per 3 secondi.');
+      const blob = await record(3200);
+      if (this.draft) { this.draft.voice = blob; b.textContent = 'Registra di nuovo'; this.msg('Nota vocale salvata: sarà la voce di questo posto.', false, true); sfx('recEnd'); }
+    } catch (e) { b.textContent = 'Registra il nome a voce'; this.msg('Microfono non disponibile o non concesso. Puoi scrivere il nome.', true); sfx('error'); }
+    this.recBusy = false;
+  },
+  msg(t, bad, ok) { const m = $('mkMsg'); m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ok ? ' ok' : ''); },
+  async save() {
+    const d = this.draft; if (!d) return;
+    const now = Date.now(), n = S.spots.filter(s => s.cat === d.cat).length + 1;
+    const sp = { id: uid(), name: $('mkName').value.trim().slice(0, 80) || CATS[d.cat].label + ' ' + n, cat: d.cat, lat: d.pos.lat, lon: d.pos.lon, acc: d.acc,
+      createdAt: now, lastVisit: now, visits: [now], cycle: CATS[d.cat].cycle, photo: d.photo, voice: d.voice };
+    if (!(await saveSpot(sp))) return;
+    S.spots.push(sp); S.inside.add(sp.id); S.lastCat = d.cat;
+    Ov.close(true); sfx('plant'); vibrate([20, 40, 60]);
+    S.flash.set(sp.id, performance.now() + 1200);
+    const left = CONFIG.FREE_SPOTS - ownCount();
+    toast('Piantato: ' + sp.name + '.' + (!S.licensed && left >= 0 ? (left === 0 ? ' Era l\'ultimo posto gratuito.' : ' Ti restano ' + left + ' posti gratuiti.') : ''));
+    onMoved();
+  }
+};
+async function shrink(file) {
+  let src, w, h, url = null;
+  if (window.createImageBitmap) { try { src = await createImageBitmap(file); w = src.width; h = src.height; } catch (e) { src = null; } }
+  if (!src) {
+    url = URL.createObjectURL(file);
+    src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    w = src.naturalWidth; h = src.naturalHeight;
+  }
+  const k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  if (url) URL.revokeObjectURL(url);
+  if (src.close) src.close();
+  return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('toBlob')), 'image/jpeg', 0.82));
+}
+/* Il microfono si apre solo per questi secondi e si richiude subito:
+   così gli auricolari Bluetooth non restano nel profilo "chiamata" a bassa qualità. */
+async function record(ms) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('nomic');
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  const stop = () => stream.getTracks().forEach(t => t.stop());
+  try {
+    const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m));
+    const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined), chunks = [];
+    return await new Promise((res, rej) => {
+      mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      mr.onstop = () => { stop(); chunks.length ? res(new Blob(chunks, { type: mr.mimeType || mime || 'audio/webm' })) : rej(new Error('vuoto')); };
+      mr.onerror = e => { stop(); rej(e.error || new Error('rec')); };
+      mr.start(); setTimeout(() => { if (mr.state !== 'inactive') mr.stop(); }, ms);
+    });
+  } catch (e) { stop(); throw e; }
+}
+
+/* ---------- licenza: acquisto una tantum, verifica senza nostro backend ---------- */
+const License = {
+  label() { return 'Fiuto-' + Math.random().toString(36).slice(2, 8); },   // etichetta casuale: nessun dato sul dispositivo
+  providerName() { const p = CONFIG.LICENSE.provider; return p === 'polar' ? 'Polar' : p === 'lemonsqueezy' ? 'Lemon Squeezy' : p; },
+  async load() { try { S.license = (await DB.get('license')) || null; } catch (e) { S.license = null; } S.licensed = !!(S.license && S.license.valid !== false); },
+  async _save(rec) {
+    rec.at = Date.now(); rec.lastCheck = Date.now(); rec.valid = true;
+    try { await DB.set('license', rec); } catch (e) {}
+    S.license = rec; S.licensed = true; return { ok: true };
+  },
+  async activate(raw) {
+    const key = (raw || '').trim(), L = CONFIG.LICENSE;
+    if (!key) return { ok: false, msg: 'Incolla la chiave che hai ricevuto dopo l\'acquisto.' };
+    if (L.demoKey && key.toUpperCase() === L.demoKey) return this._save({ provider: 'demo', key: L.demoKey });
+    if (navigator.onLine === false) return { ok: false, msg: 'Serve la rete solo per questa attivazione. Riprova quando hai segnale.' };
+    try {
+      if (L.provider === 'polar') return await this._polar(key);
+      if (L.provider === 'lemonsqueezy') return await this._lemon(key);
+      return { ok: false, msg: 'Negozio non configurato in questa versione.' };
+    } catch (e) { return { ok: false, msg: 'Non riesco a raggiungere il servizio licenze. Riprova quando hai segnale.' }; }
+  },
+  _polarPost(path, body) {
+    return fetch('https://api.polar.sh/v1/customer-portal/license-keys/' + path, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) });
+  },
+  async _polar(key) {
+    const c = CONFIG.LICENSE.polar;
+    if (!c.organizationId) return { ok: false, msg: 'Negozio non configurato in questa versione.' };
+    let activationId = null;
+    if (c.requiresActivation) {
+      const r = await this._polarPost('activate', { key, organization_id: c.organizationId, label: this.label() });
+      if (r.status === 404) return { ok: false, msg: 'Chiave non riconosciuta. Controlla di averla copiata intera.' };
+      if (r.status === 403) return { ok: false, msg: 'Chiave non attivabile: hai raggiunto il numero di dispositivi, oppure è stata revocata.' };
+      if (!r.ok) return { ok: false, msg: 'Attivazione rifiutata (codice ' + r.status + ').' };
+      const j = await r.json(); activationId = j && j.id;
+      if (!activationId) return { ok: false, msg: 'Risposta inattesa dal servizio licenze.' };
+    }
+    const body = { key, organization_id: c.organizationId };
+    if (activationId) body.activation_id = activationId;
+    if (c.benefitId) body.benefit_id = c.benefitId;
+    const v = await this._polarPost('validate', body);
+    const vj = v.ok ? await v.json() : null;
+    if (!vj || vj.status !== 'granted') {
+      if (activationId) this._polarPost('deactivate', { key, organization_id: c.organizationId, activation_id: activationId }).catch(() => {});
+      return { ok: false, msg: v.status === 404 ? 'Questa chiave non vale per Fiuto.' : 'Verifica rifiutata (codice ' + v.status + ').' };
+    }
+    return this._save({ provider: 'polar', key, activationId });
+  },
+  _lemonPost(path, params) {
+    return fetch('https://api.lemonsqueezy.com/v1/licenses/' + path, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
+      headers: { 'Accept': 'application/json' }, body: new URLSearchParams(params) });
+  },
+  async _lemon(key) {
+    const c = CONFIG.LICENSE.lemonsqueezy;
+    if (!c.storeId || !c.productId) return { ok: false, msg: 'Negozio non configurato in questa versione.' };
+    const r = await this._lemonPost('activate', { license_key: key, instance_name: this.label() });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    if (!j) return { ok: false, msg: 'Risposta inattesa dal servizio licenze (codice ' + r.status + ').' };
+    if (!j.activated) return { ok: false, msg: /limit/i.test(j.error || '') ? 'Hai raggiunto il numero di dispositivi per questa chiave.' : 'Chiave non valida. Controlla di averla copiata intera.' };
+    if (!j.meta || Number(j.meta.store_id) !== Number(c.storeId) || Number(j.meta.product_id) !== Number(c.productId)) {
+      if (j.instance && j.instance.id) this._lemonPost('deactivate', { license_key: key, instance_id: j.instance.id }).catch(() => {});
+      return { ok: false, msg: 'Questa chiave non vale per Fiuto.' };
+    }
+    return this._save({ provider: 'lemonsqueezy', key, activationId: j.instance && j.instance.id });
+  },
+  /* Controllo raro e silenzioso: serve solo a spegnere le chiavi rimborsate. Un errore di rete non cambia nulla. */
+  async revalidate() {
+    const l = S.license, L = CONFIG.LICENSE;
+    if (!l || l.valid === false || l.provider === 'demo' || navigator.onLine === false) return;
+    if (Date.now() - (l.lastCheck || 0) < L.revalidateDays * 864e5) return;
+    try {
+      let dead = false;
+      if (l.provider === 'polar') {
+        const b = { key: l.key, organization_id: L.polar.organizationId }; if (l.activationId) b.activation_id = l.activationId;
+        const r = await this._polarPost('validate', b);
+        if (r.status === 404) dead = true; else if (!r.ok) return;
+      } else if (l.provider === 'lemonsqueezy') {
+        const p = { license_key: l.key }; if (l.activationId) p.instance_id = l.activationId;
+        const r = await this._lemonPost('validate', p); const j = await r.json();
+        if (j && j.valid === false) dead = true; else if (!j || j.valid !== true) return;
+      } else return;
+      l.lastCheck = Date.now(); l.valid = !dead;
+      await DB.set('license', l); S.licensed = !dead;
+      if (dead) toast('La licenza risulta revocata. I tuoi posti restano tutti qui: è solo tornato il limite di ' + CONFIG.FREE_SPOTS + '.', 7000);
+    } catch (e) {}
+  },
+  /* Libera uno dei dispositivi della chiave (cambio telefono). */
+  async release() {
+    const l = S.license, L = CONFIG.LICENSE; if (!l) return { ok: true };
+    try {
+      if (l.provider === 'polar' && l.activationId) { const r = await this._polarPost('deactivate', { key: l.key, organization_id: L.polar.organizationId, activation_id: l.activationId }); if (!r.ok && r.status !== 404) return { ok: false }; }
+      if (l.provider === 'lemonsqueezy' && l.activationId) { const r = await this._lemonPost('deactivate', { license_key: l.key, instance_id: l.activationId }); if (!r.ok && r.status !== 404) return { ok: false }; }
+    } catch (e) { return { ok: false }; }
+    try { await DB.set('license', null); } catch (e) {}
+    S.license = null; S.licensed = false; return { ok: true };
+  }
+};
+const Pay = {
+  open() {
+    const L = CONFIG.LICENSE, n = ownCount();
+    $('payTitle').textContent = 'Posti illimitati';
+    $('payLead').textContent = (n >= CONFIG.FREE_SPOTS ? 'Hai piantato ' + n + ' posti: quelli gratuiti finiscono qui. ' : '') +
+      'Con ' + CONFIG.PRICE_LABEL + ', una volta sola, ne pianti quanti ne vuoi. Nessun abbonamento, nessun account. I posti che hai già restano tuoi comunque.';
+    const buy = $('payBuy'); buy.textContent = 'Acquista, ' + CONFIG.PRICE_LABEL;
+    if (L.checkoutUrl) { buy.href = L.checkoutUrl; buy.removeAttribute('aria-disabled'); buy.style.opacity = ''; }
+    else { buy.removeAttribute('href'); buy.setAttribute('aria-disabled', 'true'); buy.style.opacity = '.45'; }
+    const demo = $('payDemo'); demo.hidden = !!L.checkoutUrl;
+    demo.textContent = 'Versione dimostrativa: il negozio non è ancora collegato.' + (L.demoKey ? ' Per provare lo sblocco usa la chiave ' + L.demoKey + '.' : '');
+    $('payPriv').textContent = 'Il pagamento avviene sul sito di ' + License.providerName() + ', che emette la ricevuta e gestisce l\'IVA. Per attivare, la chiave viene inviata una volta a ' + License.providerName() + '. Nient\'altro lascia il telefono.';
+    $('payMsg').textContent = ''; $('payMsg').className = 'msg'; $('payKey').value = '';
+    Ov.open('pay'); sfx('pay');
+  },
+  async go() {
+    const b = $('payGo'), m = $('payMsg'); b.disabled = true; m.className = 'msg'; m.textContent = 'Controllo la chiave…';
+    const r = await License.activate($('payKey').value);
+    b.disabled = false;
+    if (r.ok) { m.className = 'msg ok'; m.textContent = 'Sbloccato. Da ora funziona anche senza rete, per sempre.'; sfx('unlock'); vibrate([20, 30, 20, 30, 60]); setTimeout(() => { if (Ov.cur === 'pay') Ov.close(true); toast('Posti illimitati attivi. Buona cerca.'); }, 1400); }
+    else { m.className = 'msg bad'; m.textContent = r.msg; sfx('error'); }
+  }
+};
+
+/* ---------- zaino ---------- */
+const Bag = {
+  open() { this.render(); Ov.open('bag'); sfx('open'); },
+  render() {
+    const list = $('bagList'), rs = rels(); list.textContent = '';
+    const own = ownCount();
+    $('bagCount').textContent = S.spots.length === 0 ? 'Nessun posto ancora. Chiudi e usa Timbro dove trovi qualcosa.' :
+      (S.sim ? 'Simulazione: ' + S.spots.length + ' posti finti, nulla viene salvato.' :
+        (own === 1 ? 'Un posto piantato' : own + ' posti piantati') + (S.licensed ? '.' : ' su ' + CONFIG.FREE_SPOTS + ' gratuiti.'));
+    const items = rs.length ? rs : S.spots.map(sp => ({ sp, st: statusOf(sp) }));
+    for (const r of items) {
+      const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span');
+      b.type = 'button'; n.textContent = r.sp.name;
+      s.textContent = (r.d != null ? fmtDist(r.d) + ', ' + dirWord(r.rel) + '. ' : '') + (CATS[r.sp.cat] || CATS.altro).label + ', ' + r.st.label;
+      b.append(n, s); b.addEventListener('click', () => { if (S.pos) Twin.open(r.sp); else toast('Aspetto la posizione per aprire la scheda.'); });
+      li.appendChild(b); list.appendChild(li);
+    }
+    this.sets();
+    $('bagStore').textContent = !DB.persistent ? 'Attenzione: questo browser non concede memoria permanente, i posti durano solo finché la pagina resta aperta.' :
+      S.persisted === true ? 'Memoria protetta: il browser non la svuoterà da solo.' :
+      'Memoria non ancora protetta: installa Fiuto sulla schermata Home, così il browser non la svuota da solo.';
+    const l = S.license;
+    $('bagLic').textContent = S.licensed ? 'Posti illimitati attivi' + (l && l.provider === 'demo' ? ' (chiave dimostrativa).' : '. Chiave che finisce per ' + String(l.key).slice(-4) + '.') :
+      'Versione gratuita: fino a ' + CONFIG.FREE_SPOTS + ' posti, con tutte le funzioni.';
+    $('bagLicBtn').textContent = S.licensed ? 'Libera questo dispositivo' : 'Sblocca i posti illimitati';
+    $('bagPriv').textContent = 'Niente. Posizione, foto e voce restano in questo browser e non esiste un nostro server a cui mandarle. Unica eccezione, una volta: la chiave di licenza, inviata a ' + License.providerName() + ' quando la attivi (e ricontrollata al massimo ogni ' + CONFIG.LICENSE.revalidateDays + ' giorni, se c\'è rete).';
+    $('bagVer').textContent = 'Fiuto ' + CONFIG.VERSION;
+  },
+  sets() {
+    const box = $('bagSets'); box.textContent = '';
+    const row = (title, sub, label, pressed, fn) => {
+      const d = document.createElement('div'), t = document.createElement('span'), b = document.createElement('button');
+      d.className = 'set'; t.textContent = title;
+      if (sub) { const sm = document.createElement('small'); sm.textContent = sub; t.appendChild(sm); }
+      b.type = 'button'; b.className = 'btn'; b.textContent = label; if (pressed != null) b.setAttribute('aria-pressed', String(pressed));
+      b.addEventListener('click', async () => { await fn(); sfx('toggle'); saveSet(); this.render(); });
+      d.append(t, b); box.appendChild(d);
+    };
+    const onoff = v => v ? 'Attivo' : 'Spento';
+    row('Suoni', 'Eco, fiuto e voci dei posti', onoff(S.set.sound), S.set.sound, () => { S.set.sound = !S.set.sound; Snd.setMuted(); });
+    row('Gesti col telefono', 'Doppio colpetto per l\'eco, timbro per piantare', onoff(S.set.gestures), S.set.gestures, () => { S.set.gestures = !S.set.gestures; });
+    row('Sensibilità dei gesti', 'Alzala se i colpetti non vengono sentiti', ['Bassa', 'Media', 'Alta'][S.set.sens], null, () => { S.set.sens = (S.set.sens + 1) % 3; });
+    row('Voce subito dopo il timbro', 'Registra 3 secondi appena pianti col gesto', onoff(S.set.autoVoice), S.set.autoVoice, () => { S.set.autoVoice = !S.set.autoVoice; });
+    row('Nomi letti a voce', 'Solo con una voce italiana installata sul telefono', onoff(S.set.tts), S.set.tts, () => { S.set.tts = !S.set.tts; });
+    row('Tasti degli auricolari', 'Sperimentale: pausa chiama l\'eco, avanti e indietro scorrono i posti. Ferma la musica in corso.', onoff(S.set.earbuds), S.set.earbuds, () => { S.set.earbuds = earbuds(!S.set.earbuds); });
+    row('Simulazione', 'Per provare senza GPS: nulla viene salvato', onoff(S.sim), S.sim, async () => { if (S.sim) { await enableSim(false); await loadSpots(); if (S.geoErr === 1) { await enableSim(true, false); toast('Posizione non concessa: resto in simulazione. Consenti la posizione a questo sito per usare Fiuto nel bosco.', 6000); } else { startGeo(); toast('Cerco il GPS…'); } } else await enableSim(true, true); });
+  }
+};
+function saveSet() { DB.set('settings', S.set).catch(() => {}); }
+
+/* Tasti multimediali degli auricolari: servono un audio "in riproduzione" per ricevere i comandi. */
+function silentUrl() {
+  const sr = 8000, n = sr * 10, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+function earbuds(on) {
+  if (!('mediaSession' in navigator)) { if (on) toast('Questo browser non passa alle pagine i tasti degli auricolari.'); return false; }
+  const act = (n, fn) => { try { navigator.mediaSession.setActionHandler(n, fn); } catch (e) {} };
+  if (on) {
+    if (!S.silence) { S.silence = new Audio(silentUrl()); S.silence.loop = true; }
+    S.silence.play().catch(() => {});
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Fiuto', artist: 'Il radar dei tuoi posti' }); } catch (e) {}
+    act('play', () => { S.silence.play().catch(() => {}); doPing('auricolare'); });
+    act('pause', () => { doPing('auricolare'); });
+    act('nexttrack', () => speakNearest(1));
+    act('previoustrack', () => speakNearest(-1));
+  } else {
+    if (S.silence) S.silence.pause();
+    ['play', 'pause', 'nexttrack', 'previoustrack'].forEach(n => act(n, null));
+  }
+  return on;
+}
+
+/* ---------- copie di sicurezza ---------- */
+const blobToDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+function dataUrlToBlob(u, kinds) {
+  const m = /^data:([a-z0-9.+\/-]+(?:;[a-z0-9=.+-]+)*?);base64,([A-Za-z0-9+\/=]+)$/i.exec(typeof u === 'string' ? u : '');
+  if (!m || !kinds.some(k => m[1].toLowerCase().startsWith(k))) return null;
+  try { const s = atob(m[2]), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: m[1] }); } catch (e) { return null; }
+}
+async function exportAll() {
+  if (S.sim) { toast('In simulazione non c\'è nulla da salvare.'); return null; }
+  const spots = [];
+  for (const sp of S.spots) spots.push(Object.assign({}, sp, { photo: sp.photo ? await blobToDataUrl(sp.photo) : null, voice: sp.voice ? await blobToDataUrl(sp.voice) : null }));
+  const text = JSON.stringify({ app: 'fiuto', v: 1, exportedAt: new Date().toISOString(), spots });
+  const name = 'fiuto-posti-' + new Date().toISOString().slice(0, 10) + '.json';
+  try {
+    const file = new File([text], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Copia dei posti di Fiuto' }); return text; }
+  } catch (e) { if (e && e.name === 'AbortError') return text; }
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Copia salvata tra i download: ' + name);
+  return text;
+}
+async function importText(text) {
+  if (S.sim) { toast('Esci dalla simulazione per ripristinare una copia.'); return 0; }
+  let j; try { j = JSON.parse(text); } catch (e) { toast('Questo file non è una copia di Fiuto.'); sfx('error'); return 0; }
+  if (!j || j.app !== 'fiuto' || !Array.isArray(j.spots)) { toast('Questo file non è una copia di Fiuto.'); sfx('error'); return 0; }
+  const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
+  let added = 0, skipped = 0;
+  for (const r of j.spots) {
+    if (!r || typeof r !== 'object' || !num(r.lat, -90, 90) || !num(r.lon, -180, 180)) continue;
+    const id = typeof r.id === 'string' && r.id.length <= 64 ? r.id : uid(), i = S.spots.findIndex(s => s.id === id);
+    if (i < 0 && !S.licensed && ownCount() >= CONFIG.FREE_SPOTS) { skipped++; continue; }
+    const cat = Object.prototype.hasOwnProperty.call(CATS, r.cat) ? r.cat : 'altro';
+    const sp = { id, name: (typeof r.name === 'string' && r.name.trim() ? r.name.trim() : CATS[cat].label).slice(0, 80), cat, lat: r.lat, lon: r.lon,
+      acc: num(r.acc, 0, 1e5) ? r.acc : null, createdAt: num(r.createdAt, 0, 9e15) ? r.createdAt : Date.now(),
+      lastVisit: num(r.lastVisit, 1, 9e15) ? r.lastVisit : null, visits: Array.isArray(r.visits) ? r.visits.filter(v => num(v, 1, 9e15)).slice(-500) : [],
+      cycle: num(r.cycle, 0, 365) ? Math.round(r.cycle) : CATS[cat].cycle,
+      photo: dataUrlToBlob(r.photo, ['image/']), voice: dataUrlToBlob(r.voice, ['audio/', 'video/']) };
+    if (!(await saveSpot(sp))) break;
+    if (i >= 0) S.spots[i] = sp; else S.spots.push(sp);
+    added++;
+  }
+  toast(added + (added === 1 ? ' posto ripristinato.' : ' posti ripristinati.') + (skipped ? ' ' + skipped + ' lasciati fuori: superano i ' + CONFIG.FREE_SPOTS + ' gratuiti.' : ''), 5200);
+  if (added) sfx('plant');
+  onMoved(); return added;
+}
+async function loadSpots() { try { S.spots = await DB.allSpots(); } catch (e) { S.spots = []; } onMoved(); }
+
+/* ---------- radar: gli anelli di un tronco, con te al centro ---------- */
+const cv = $('radar'), g2 = cv.getContext('2d');
+const COL = { lichen: '217,220,203', moss: '138,164,106', chant: '242,180,65', rose: '207,90,63' };
+const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const UIFONT = getComputedStyle(document.body).fontFamily || 'sans-serif';
+function glyph(cat, x, y, s) {
+  g2.beginPath();
+  if (cat === 'funghi') { g2.arc(x, y, s, Math.PI, 0); g2.lineTo(x + s * .32, y); g2.lineTo(x + s * .32, y + s * .95); g2.lineTo(x - s * .32, y + s * .95); g2.lineTo(x - s * .32, y); g2.closePath(); }
+  else if (cat === 'tartufi') { g2.moveTo(x, y - s); g2.lineTo(x + s, y); g2.lineTo(x, y + s); g2.lineTo(x - s, y); g2.closePath(); }
+  else if (cat === 'erbe') { g2.moveTo(x, y - s * 1.1); g2.quadraticCurveTo(x + s * 1.2, y, x, y + s * 1.1); g2.quadraticCurveTo(x - s * 1.2, y, x, y - s * 1.1); g2.closePath(); }
+  else if (cat === 'pesca') { g2.moveTo(x - s * 1.1, y - s * .7); g2.lineTo(x + s * 1.1, y); g2.lineTo(x - s * 1.1, y + s * .7); g2.lineTo(x - s * .5, y); g2.closePath(); }
+  else g2.rect(x - s * .8, y - s * .8, s * 1.6, s * 1.6);
+}
+function draw(ts) {
+  requestAnimationFrame(draw);
+  const diff = norm180(S.targetHeading - S.heading);
+  if (Math.abs(diff) > 0.4) S.heading = (S.heading + diff * (S.sim ? 0.3 : 0.2) + 360) % 360;
+  else if (diff !== 0) { S.heading = S.targetHeading; S.dirty = true; }
+  Snd.frame();
+  const busy = Math.abs(diff) > 0.3 || ts - S.pingAt < 2000 || S.flash.size > 0 || S.dirty;
+  if (!busy && ts - S.lastDraw < (reduced ? 400 : 110)) return;
+  S.lastDraw = ts; S.dirty = false;
+  if (S.started) lockStep();
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5), w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2 + 10, R = Math.max(60, Math.min(w, h - 70) / 2 - 22), zoom = CONFIG.ZOOMS[S.zoomIdx], rot = -rad(S.heading);
+
+  /* cono di puntamento */
+  g2.beginPath(); g2.moveTo(cx, cy); g2.arc(cx, cy, R, -Math.PI / 2 - rad(CONFIG.LOCK_DEG), -Math.PI / 2 + rad(CONFIG.LOCK_DEG)); g2.closePath();
+  g2.fillStyle = 'rgba(' + COL.lichen + ',.055)'; g2.fill();
+  /* anelli di crescita: ruotano col terreno, così girandoti senti il mondo fermo */
+  for (let i = 1; i <= 4; i++) {
+    const r0 = R * i / 4; g2.beginPath();
+    for (let a = 0; a <= 360; a += 4) {
+      const t = rad(a), r = r0 * (1 + 0.014 * Math.sin(3 * (t + rot) + i * 1.7) + 0.009 * Math.sin(7 * (t + rot) + i));
+      const x = cx + r * Math.sin(t), y = cy - r * Math.cos(t); a ? g2.lineTo(x, y) : g2.moveTo(x, y);
+    }
+    g2.closePath(); g2.strokeStyle = 'rgba(' + COL.lichen + ',' + (i === 4 ? .5 : .17) + ')'; g2.lineWidth = i === 4 ? 1.5 : 1; g2.stroke();
+    g2.fillStyle = 'rgba(' + COL.lichen + ',.42)'; g2.font = '11px ' + UIFONT; g2.textAlign = 'left'; g2.textBaseline = 'top';
+    g2.fillText(fmtDist(zoom * i / 4), cx + r0 * 0.7071 + 4, cy + r0 * 0.7071 + 2);
+  }
+  /* punti cardinali sul bordo */
+  g2.textAlign = 'center'; g2.textBaseline = 'middle';
+  ['N', 'E', 'S', 'O'].forEach((c, i) => {
+    const t = rot + i * Math.PI / 2, x = cx + (R + 13) * Math.sin(t), y = cy - (R + 13) * Math.cos(t);
+    g2.font = (i ? '500 11px ' : '700 13px ') + 'system-ui,sans-serif'; g2.fillStyle = i ? 'rgba(' + COL.lichen + ',.45)' : 'rgb(' + COL.rose + ')'; g2.fillText(c, x, y);
+  });
+  /* margine d'errore del GPS */
+  if (S.pos && S.acc) { const ra = S.acc / zoom * R; if (ra > 7 && ra < R) { g2.beginPath(); g2.setLineDash([3, 5]); g2.arc(cx, cy, ra, 0, 7); g2.strokeStyle = 'rgba(' + COL.moss + ',.5)'; g2.lineWidth = 1; g2.stroke(); g2.setLineDash([]); } }
+  /* onda dell'eco */
+  const p = (ts - S.pingAt) / 1700;
+  if (p >= 0 && p < 1) { g2.beginPath(); g2.arc(cx, cy, Math.max(1, p * R), 0, 7); g2.strokeStyle = 'rgba(' + COL.lichen + ',' + (0.6 * (1 - p)) + ')'; g2.lineWidth = 2; g2.stroke(); }
+
+  /* i posti */
+  S.hits = [];
+  const now = performance.now();
+  for (const [fid, until] of S.flash) if (until <= now) S.flash.delete(fid);
+  const breathe = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(ts / 520);
+  for (const r of rels()) {
+    const th = rad(r.rel), out = r.d > zoom, rr = out ? R + 1 : Math.max(10, r.d / zoom * R);
+    const x = cx + rr * Math.sin(th), y = cy - rr * Math.cos(th);
+    const col = r.st.k === 'pronto' ? COL.chant : r.st.k === 'riposo' ? COL.moss : COL.lichen;
+    const flashing = S.flash.has(r.sp.id);
+    const locked = S.lockId === r.sp.id, follow = Trail.id === r.sp.id;
+    if (follow) { g2.beginPath(); g2.setLineDash([2, 6]); g2.moveTo(cx, cy); g2.lineTo(x, y); g2.strokeStyle = 'rgba(' + COL.chant + ',.6)'; g2.lineWidth = 1.5; g2.stroke(); g2.setLineDash([]); }
+    if (out) {
+      g2.save(); g2.translate(x, y); g2.rotate(th); g2.beginPath(); g2.moveTo(0, -7); g2.lineTo(5, 3); g2.lineTo(-5, 3); g2.closePath();
+      g2.fillStyle = 'rgba(' + col + ',' + (flashing ? 1 : .75) + ')'; g2.fill(); g2.restore();
+    } else {
+      if (r.st.k === 'pronto' || flashing) { g2.beginPath(); g2.arc(x, y, flashing ? 19 : 13 + 4 * breathe, 0, 7); g2.fillStyle = 'rgba(' + col + ',' + (flashing ? .3 : .1 + .08 * breathe) + ')'; g2.fill(); }
+      glyph(r.sp.cat, x, y, 8);
+      if (r.st.k === 'riposo') { g2.strokeStyle = 'rgb(' + col + ')'; g2.lineWidth = 1.8; g2.stroke(); g2.fillStyle = 'rgba(28,21,17,.9)'; g2.fill(); }
+      else { g2.fillStyle = 'rgb(' + col + ')'; g2.fill(); }
+    }
+    if (locked) { g2.beginPath(); g2.arc(x, y, 16, 0, 7); g2.strokeStyle = 'rgba(' + COL.lichen + ',.9)'; g2.lineWidth = 1.2; g2.stroke(); }
+    if (flashing && !locked) {
+      g2.font = 'italic 14px Palatino,Georgia,serif'; g2.textAlign = x > cx ? 'right' : 'left'; g2.textBaseline = 'bottom';
+      g2.lineWidth = 4; g2.strokeStyle = 'rgba(28,21,17,.9)'; const tx = x + (x > cx ? -14 : 14);
+      g2.strokeText(r.sp.name, tx, y - 10); g2.fillStyle = 'rgb(' + COL.lichen + ')'; g2.fillText(r.sp.name, tx, y - 10);
+    }
+    S.hits.push({ x, y, id: r.sp.id });
+  }
+  /* tu */
+  g2.beginPath(); g2.moveTo(cx, cy - 11); g2.lineTo(cx + 7, cy + 7); g2.lineTo(cx, cy + 3); g2.lineTo(cx - 7, cy + 7); g2.closePath();
+  g2.fillStyle = S.pos ? 'rgb(' + COL.lichen + ')' : 'rgba(' + COL.lichen + ',.35)'; g2.fill();
+}
+/* Puntamento: il posto più vicino dentro il cono davanti a te "si aggancia". */
+let lockT = 0;
+function lockStep() {
+  const now = performance.now(); if (now - lockT < 180) return; lockT = now;
+  const hit = rels().find(r => Math.abs(r.rel) <= CONFIG.LOCK_DEG) || null, id = hit ? hit.sp.id : null, el = $('lock');
+  if (id !== S.lockId) {
+    S.lockId = id;
+    if (hit && !Ov.cur) { sfx('lock', hit.brg); vibrate(10); }
+    el.textContent = '';
+    if (hit) { const b = document.createElement('b'), s = document.createElement('span'); b.textContent = hit.sp.name; s.id = 'lockMeta'; el.append(b, s); }
+  }
+  if (hit) { const s = $('lockMeta'); if (s) s.textContent = fmtDist(hit.d) + ', ' + hit.st.label; }
+  updateHud();
+}
+function updateHud() {
+  const gps = $('chipGps');
+  gps.textContent = S.sim ? 'simulazione' : !S.pos ? (S.geoErr === 1 ? 'posizione negata' : 'cerco il GPS…') : 'GPS ±' + Math.round(S.acc || 0) + ' m';
+  gps.className = !S.sim && S.pos && S.acc > 30 ? 'chip-warn' : '';
+  $('chipHead').textContent = (S.sim || S.hasCompass) ? wind(S.heading) + ' ' + Math.round(S.heading) % 360 + '°' : 'senza bussola';
+  $('zoom').textContent = 'Raggio ' + fmtDist(CONFIG.ZOOMS[S.zoomIdx]);
+}
+function onMoved() {
+  S.dirty = true; updateHud();
+  if (!S.pos || !S.started) return;
+  const radius = Math.max(CONFIG.ARRIVAL_M, Math.min(S.acc || 0, 60));
+  for (const r of rels()) {
+    if (r.d <= radius) {
+      if (!S.inside.has(r.sp.id)) { S.inside.add(r.sp.id); if (!Ov.cur) { Twin.open(r.sp, true); break; } }
+    } else if (r.d > radius * 2) S.inside.delete(r.sp.id);
+  }
+  if (Ov.cur === 'bag') Bag.render();
+}
+
+/* ---------- avvio ---------- */
+async function start(forceSim) {
+  if (S.started) return;
+  S.started = true;
+  $('gate').hidden = true; $('app').removeAttribute('inert');
+  Snd.init(); Snd.resume(); sfx('enter');
+  if (forceSim) await enableSim(true, true);
+  else {
+    try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) {}
+    try { if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().catch(() => {}); } catch (e) {}
+    startGeo();
+  }
+  window.addEventListener('deviceorientationabsolute', onOrient);
+  window.addEventListener('deviceorientation', onOrient);
+  window.addEventListener('devicemotion', onMotion);
+  wake();
+  try { if (navigator.storage && navigator.storage.persist) S.persisted = await navigator.storage.persist(); } catch (e) {}
+  if (S.set.earbuds) S.set.earbuds = earbuds(true);
+  License.revalidate();
+  onMoved();
+  setTimeout(() => { if (S.pos && S.spots.length && !Ov.cur) doPing('avvio'); }, 900);
+}
+
+function wire() {
+  $('gateGo').addEventListener('click', () => start(false));
+  $('gateSim').addEventListener('click', () => start(true));
+  $('btnPing').addEventListener('click', () => doPing('tasto'));
+  $('btnMark').addEventListener('click', () => Mark.open('tasto'));
+  $('btnBag').addEventListener('click', () => Bag.open());
+  $('chipGps').addEventListener('click', () => Bag.open());
+  $('zoom').addEventListener('click', () => { S.zoomIdx = (S.zoomIdx + 1) % CONFIG.ZOOMS.length; sfx('zoom'); S.dirty = true; updateHud(); });
+  $('scrim').addEventListener('click', () => Ov.close());
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => Ov.close()));
+  $('simUp').addEventListener('click', () => simMove(10)); $('simDn').addEventListener('click', () => simMove(-10));
+  $('simL').addEventListener('click', () => simTurn(-15)); $('simR').addEventListener('click', () => simTurn(15));
+
+  cv.addEventListener('click', e => {
+    const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, bd = 30;
+    for (const h of S.hits) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
+    if (best) { const sp = S.spots.find(s => s.id === best.id); if (sp) Twin.open(sp); }
+  });
+
+  /* gemello */
+  $('twName').addEventListener('change', async e => { const sp = Twin.sp; if (!sp) return; const v = e.target.value.trim().slice(0, 80); if (v) { sp.name = v; await saveSpot(sp); sfx('toggle'); } else e.target.value = sp.name; S.lockId = null; });
+  $('twCycle').addEventListener('change', async e => { const sp = Twin.sp; if (!sp) return; const v = Math.max(0, Math.min(365, Math.round(Number(e.target.value) || 0))); sp.cycle = v; e.target.value = v; await saveSpot(sp); sfx('toggle'); Twin.sync(); });
+  $('twVisit').addEventListener('click', async () => {
+    const sp = Twin.sp; if (!sp) return; const now = Date.now();
+    sp.lastVisit = now; sp.visits = (sp.visits || []).concat(now).slice(-500);
+    await saveSpot(sp); sfx('visit', relOf(sp).brg); vibrate([20, 40, 20]); Twin.sync(); S.lockId = null;
+    toast(sp.cycle > 0 ? 'Visita segnata. Torna pronto tra ' + sp.cycle + ' giorni.' : 'Visita segnata.');
+  });
+  $('twFollow').addEventListener('click', () => { const sp = Twin.sp; if (!sp) return; if (Trail.id === sp.id) { Trail.stop(); sfx('toggle'); Twin.sync(); } else { Trail.start(sp.id); Ov.close(true); } });
+  $('twListen').addEventListener('click', async () => { const sp = Twin.sp; if (!sp || !sp.voice) return; if (!(await Snd.playBlob(sp.voice, relOf(sp).brg))) toast('Questo browser non riesce a riprodurre la nota vocale.'); });
+  $('twDelete').addEventListener('click', async () => {
+    const sp = Twin.sp; if (!sp) return;
+    if (!Twin.armed) { Twin.armed = true; $('twDelete').textContent = 'Conferma: elimina per sempre'; return; }
+    const brg = relOf(sp).brg;
+    try { if (!S.sim) await DB.delSpot(sp.id); } catch (e) { toast('Non riesco a eliminarlo.'); return; }
+    S.spots = S.spots.filter(s => s.id !== sp.id); S.inside.delete(sp.id); if (Trail.id === sp.id) Trail.stop(); S.lockId = null;
+    Ov.close(true); sfx('delete', brg); toast('Eliminato: ' + sp.name + '.'); onMoved();
+  });
+
+  /* timbro */
+  $('mkFile').addEventListener('change', e => Mark.photo(e.target.files && e.target.files[0]));
+  $('mkRec').addEventListener('click', () => Mark.rec());
+  $('mkSave').addEventListener('click', () => Mark.save());
+  $('mkName').addEventListener('keydown', e => { if (e.key === 'Enter') Mark.save(); });
+
+  /* sblocco e zaino */
+  $('payGo').addEventListener('click', () => Pay.go());
+  $('payKey').addEventListener('keydown', e => { if (e.key === 'Enter') Pay.go(); });
+  $('payBuy').addEventListener('click', e => { if (!CONFIG.LICENSE.checkoutUrl) { e.preventDefault(); sfx('error'); } });
+  $('bagLicBtn').addEventListener('click', async () => {
+    if (!S.licensed) { Pay.open(); return; }
+    const r = await License.release();
+    if (r.ok) { sfx('toggle'); toast('Dispositivo liberato: puoi attivare la chiave su un altro telefono.'); Bag.render(); } else { sfx('error'); toast('Serve la rete per liberare il dispositivo.'); }
+  });
+  $('bagExport').addEventListener('click', () => { sfx('toggle'); exportAll(); });
+  $('bagFile').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (f) { await importText(await f.text()); Bag.render(); } e.target.value = ''; });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { Ov.close(); return; }
+    const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
+    if (typing || !S.started || Ov.cur || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowLeft') { simTurn(-15); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { simTurn(15); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { simMove(e.shiftKey ? 50 : 10); e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { simMove(e.shiftKey ? -50 : -10); e.preventDefault(); }
+    else if (e.key === 'e' || e.key === 'E') doPing('tastiera');
+    else if (e.key === 't' || e.key === 'T') Mark.open('tastiera');
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.started) { wake(); Snd.resume(); License.revalidate(); S.dirty = true; } });
+  window.addEventListener('resize', () => { S.dirty = true; });
+}
+
+(async function boot() {
+  wire(); updateHud(); requestAnimationFrame(draw);
+  await DB.open();
+  try { const st = await DB.get('settings'); if (st && typeof st === 'object') Object.assign(S.set, st); } catch (e) {}
+  await License.load();
+  await loadSpots();
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  window.fiuto = { S, CONFIG, CATS, DB, Snd, Motion, License, Mark, Twin, Trail, Bag, Pay, Ov,
+    geo: { dist, bearing, move, headingFromEuler, sideOf, dirWord, fmtDist }, statusOf, rels, doPing, start, enableSim, simMove, simTurn, exportAll, importText, loadSpots, onMotion, ready: true };
+})();
+</script>
+</body>
+</html>
