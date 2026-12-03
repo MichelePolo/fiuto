@@ -1,6 +1,5 @@
 package app.fiuto.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -53,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,7 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
@@ -85,6 +85,8 @@ import app.fiuto.core.Spot
 import app.fiuto.core.StateKind
 import app.fiuto.core.statusOf
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val EASE = CubicBezierEasing(.2f, .8f, .2f, 1f)
 private fun <T> slide() = tween<T>(320, easing = EASE)
@@ -268,10 +270,11 @@ private fun TwinWhere(f: Fiuto, sp: Spot) {
 
 @Composable
 private fun Photo(f: Fiuto, name: String) {
-    val bmp = remember(name) {
-        f.store.mediaFile(name)?.let { file -> runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull() }
-    } ?: return
-    Image(bmp, "Foto scattata quando hai piantato il posto", Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Crop)
+    val bmp by produceState<ImageBitmap?>(null, name) {
+        value = withContext(Dispatchers.IO) { f.store.mediaFile(name)?.let { decodeScaled(path = it.absolutePath) } }
+    }
+    val img = bmp ?: return
+    Image(img, "Foto scattata quando hai piantato il posto", Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Crop)
 }
 
 // ------------------------------------------------------------------ timbro
@@ -295,7 +298,8 @@ private fun MarkBody(f: Fiuto, d: Draft, open: Boolean, cameraGranted: Boolean, 
             Pill("Usa la fotocamera") { requestCamera() }
         }
         d.photo?.let { ph ->
-            val bmp = remember(ph) { BitmapFactory.decodeByteArray(ph.bytes, 0, ph.bytes.size)?.asImageBitmap() }
+            // foto appena scattata da CameraBox, già a 1280 px: qui basta una miniatura
+            val bmp = remember(ph) { decodeScaled(bytes = ph.bytes, maxPx = 256) }
             if (bmp != null) Image(bmp, "Anteprima della foto", Modifier.size(64.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Crop)
         }
     }
