@@ -203,19 +203,6 @@ h3{font:600 .95rem/1.3 var(--sans);margin:.6rem 0 0;color:var(--lichen)}
   <div class="row"><button class="btn primary" type="button" id="mkSave">Pianta qui</button></div>
 </section>
 
-<!-- Sblocco -->
-<section class="sheet" id="pay" inert aria-label="Sblocca i posti illimitati">
-  <div class="head"><h2 id="payTitle"></h2><button class="x" type="button" data-close aria-label="Chiudi">×</button></div>
-  <p class="meta" id="payLead"></p>
-  <div class="row"><a class="btn primary" id="payBuy" target="_blank" rel="noopener noreferrer"></a></div>
-  <p class="note" id="payDemo" hidden></p>
-  <label class="note" for="payKey">Hai già la chiave? Incollala qui.</label>
-  <input class="key-input" id="payKey" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Chiave di licenza">
-  <div class="row"><button class="btn" type="button" id="payGo">Attiva la chiave</button></div>
-  <p class="msg" id="payMsg" aria-live="polite"></p>
-  <p class="note" id="payPriv"></p>
-</section>
-
 <!-- Zaino: elenco dei posti, impostazioni, copie -->
 <section class="sheet tall" id="bag" inert aria-label="Zaino">
   <div class="head"><h2>Zaino</h2><button class="x" type="button" data-close aria-label="Chiudi">×</button></div>
@@ -231,9 +218,6 @@ h3{font:600 .95rem/1.3 var(--sans);margin:.6rem 0 0;color:var(--lichen)}
     <input type="file" id="bagFile" accept="application/json,.json,.fiuto" hidden>
   </div>
   <p class="note" id="bagStore"></p>
-  <h3>Licenza</h3>
-  <p class="meta" id="bagLic"></p>
-  <div class="row"><button class="btn" type="button" id="bagLicBtn"></button></div>
   <h3>Cosa esce dal telefono</h3>
   <p class="note" id="bagPriv"></p>
   <p class="note" id="bagVer"></p>
@@ -257,22 +241,12 @@ h3{font:600 .95rem/1.3 var(--sans);margin:.6rem 0 0;color:var(--lichen)}
 <script>
 'use strict';
 /* =====================================================================
-   Fiuto v0.1 — radar privato dei posti. Nessun server nostro, nessuna
-   libreria esterna, nessuna richiesta di rete tranne l'attivazione
-   della licenza presso il merchant of record scelto qui sotto.
+   Fiuto v0.2 — radar privato dei posti, gratuito. Nessun server,
+   nessuna libreria esterna, nessuna richiesta di rete: la CSP in
+   _headers permette connessioni solo verso l'app stessa.
    ===================================================================== */
 const CONFIG = {
-  VERSION: '0.1.0',
-  FREE_SPOTS: 5,
-  PRICE_LABEL: '14,99 €',
-  LICENSE: {
-    provider: 'polar',                 // 'polar' oppure 'lemonsqueezy'
-    checkoutUrl: '',                   // link al checkout ospitato dal merchant of record
-    polar: { organizationId: '', benefitId: '', requiresActivation: true },
-    lemonsqueezy: { storeId: 0, productId: 0 },
-    demoKey: 'FIUTO-DEMO',             // SOLO per provare il flusso: metti '' prima del lancio
-    revalidateDays: 30
-  },
+  VERSION: '0.2.0',
   ARRIVAL_M: 25,                       // raggio entro cui un posto "si apre"
   LOCK_DEG: 12,                        // semiapertura del cono di puntamento
   ZOOMS: [100, 500, 2000, 10000],      // raggio del radar, in metri
@@ -293,7 +267,7 @@ const S = {
   spots: [], realSpots: null,
   zoomIdx: 0, lockId: null, inside: new Set(), flash: new Map(),
   pingAt: -1e9, lastDraw: 0, dirty: true, hits: [], lastPlan: [], focusIdx: -1,
-  license: null, licensed: false, persisted: null,
+  persisted: null,
   set: { sound: true, gestures: true, sens: 1, earbuds: false, tts: true, autoVoice: false },
   lastCat: 'funghi', silence: null, wl: null
 };
@@ -519,8 +493,6 @@ const Snd = (() => {
       case 'close': noise({ t, dur: .18, g: .14, brg: b, f0: 2200, f1: 500 }); break;
       case 'delete': N(440, .4, .3, { to: 110 }); break;
       case 'error': N(150, .14, .13, { wave: 'square' }); N(120, .2, .13, { wave: 'square', dt: .16 }); break;
-      case 'pay': N(440, .16, .26); N(554.37, .3, .26, { dt: .16 }); break;
-      case 'unlock': [392, 493.88, 587.33, 783.99].forEach((f, i) => N(f, .3, .3, { dt: i * .09, wave: 'triangle' })); break;
       case 'toggle': N(660, .06, .18, { wave: 'triangle' }); break;
       case 'step': noise({ t, dur: .06, g: .08, brg: null, f0: 300, f1: 200 }); break;
       case 'rec': N(880, .1, .22); break;
@@ -756,7 +728,6 @@ const Mark = {
   open(src) {
     if (Ov.cur === 'mark') return;
     if (!S.pos) { toast('Aspetto la posizione: serve un attimo di cielo aperto.'); sfx('error'); return; }
-    if (!S.licensed && ownCount() >= CONFIG.FREE_SPOTS) { Pay.open(); return; }
     this.draft = { pos: Object.assign({}, S.pos), acc: S.acc, photo: null, voice: null, cat: S.lastCat, src: src || 'tasto' };
     $('mkName').value = ''; $('mkMsg').textContent = ''; $('mkMsg').className = 'msg';
     $('mkThumb').hidden = true; $('mkFile').value = ''; $('mkRec').textContent = 'Registra il nome a voce';
@@ -804,8 +775,7 @@ const Mark = {
     S.spots.push(sp); S.inside.add(sp.id); S.lastCat = d.cat;
     Ov.close(true); sfx('plant'); vibrate([20, 40, 60]);
     S.flash.set(sp.id, performance.now() + 1200);
-    const left = CONFIG.FREE_SPOTS - ownCount();
-    toast('Piantato: ' + sp.name + '.' + (!S.licensed && left >= 0 ? (left === 0 ? ' Era l\'ultimo posto gratuito.' : ' Ti restano ' + left + ' posti gratuiti.') : ''));
+    toast('Piantato: ' + sp.name + '.');
     onMoved();
   }
 };
@@ -842,127 +812,6 @@ async function record(ms) {
   } catch (e) { stop(); throw e; }
 }
 
-/* ---------- licenza: acquisto una tantum, verifica senza nostro backend ---------- */
-const License = {
-  label() { return 'Fiuto-' + Math.random().toString(36).slice(2, 8); },   // etichetta casuale: nessun dato sul dispositivo
-  providerName() { const p = CONFIG.LICENSE.provider; return p === 'polar' ? 'Polar' : p === 'lemonsqueezy' ? 'Lemon Squeezy' : p; },
-  async load() { try { S.license = (await DB.get('license')) || null; } catch (e) { S.license = null; } S.licensed = !!(S.license && S.license.valid !== false); },
-  async _save(rec) {
-    rec.at = Date.now(); rec.lastCheck = Date.now(); rec.valid = true;
-    try { await DB.set('license', rec); } catch (e) {}
-    S.license = rec; S.licensed = true; return { ok: true };
-  },
-  async activate(raw) {
-    const key = (raw || '').trim(), L = CONFIG.LICENSE;
-    if (!key) return { ok: false, msg: 'Incolla la chiave che hai ricevuto dopo l\'acquisto.' };
-    if (L.demoKey && key.toUpperCase() === L.demoKey) return this._save({ provider: 'demo', key: L.demoKey });
-    if (navigator.onLine === false) return { ok: false, msg: 'Serve la rete solo per questa attivazione. Riprova quando hai segnale.' };
-    try {
-      if (L.provider === 'polar') return await this._polar(key);
-      if (L.provider === 'lemonsqueezy') return await this._lemon(key);
-      return { ok: false, msg: 'Negozio non configurato in questa versione.' };
-    } catch (e) { return { ok: false, msg: 'Non riesco a raggiungere il servizio licenze. Riprova quando hai segnale.' }; }
-  },
-  _polarPost(path, body) {
-    return fetch('https://api.polar.sh/v1/customer-portal/license-keys/' + path, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(body) });
-  },
-  async _polar(key) {
-    const c = CONFIG.LICENSE.polar;
-    if (!c.organizationId) return { ok: false, msg: 'Negozio non configurato in questa versione.' };
-    let activationId = null;
-    if (c.requiresActivation) {
-      const r = await this._polarPost('activate', { key, organization_id: c.organizationId, label: this.label() });
-      if (r.status === 404) return { ok: false, msg: 'Chiave non riconosciuta. Controlla di averla copiata intera.' };
-      if (r.status === 403) return { ok: false, msg: 'Chiave non attivabile: hai raggiunto il numero di dispositivi, oppure è stata revocata.' };
-      if (!r.ok) return { ok: false, msg: 'Attivazione rifiutata (codice ' + r.status + ').' };
-      const j = await r.json(); activationId = j && j.id;
-      if (!activationId) return { ok: false, msg: 'Risposta inattesa dal servizio licenze.' };
-    }
-    const body = { key, organization_id: c.organizationId };
-    if (activationId) body.activation_id = activationId;
-    if (c.benefitId) body.benefit_id = c.benefitId;
-    const v = await this._polarPost('validate', body);
-    const vj = v.ok ? await v.json() : null;
-    if (!vj || vj.status !== 'granted') {
-      if (activationId) this._polarPost('deactivate', { key, organization_id: c.organizationId, activation_id: activationId }).catch(() => {});
-      return { ok: false, msg: v.status === 404 ? 'Questa chiave non vale per Fiuto.' : 'Verifica rifiutata (codice ' + v.status + ').' };
-    }
-    return this._save({ provider: 'polar', key, activationId });
-  },
-  _lemonPost(path, params) {
-    return fetch('https://api.lemonsqueezy.com/v1/licenses/' + path, { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
-      headers: { 'Accept': 'application/json' }, body: new URLSearchParams(params) });
-  },
-  async _lemon(key) {
-    const c = CONFIG.LICENSE.lemonsqueezy;
-    if (!c.storeId || !c.productId) return { ok: false, msg: 'Negozio non configurato in questa versione.' };
-    const r = await this._lemonPost('activate', { license_key: key, instance_name: this.label() });
-    let j = null; try { j = await r.json(); } catch (e) {}
-    if (!j) return { ok: false, msg: 'Risposta inattesa dal servizio licenze (codice ' + r.status + ').' };
-    if (!j.activated) return { ok: false, msg: /limit/i.test(j.error || '') ? 'Hai raggiunto il numero di dispositivi per questa chiave.' : 'Chiave non valida. Controlla di averla copiata intera.' };
-    if (!j.meta || Number(j.meta.store_id) !== Number(c.storeId) || Number(j.meta.product_id) !== Number(c.productId)) {
-      if (j.instance && j.instance.id) this._lemonPost('deactivate', { license_key: key, instance_id: j.instance.id }).catch(() => {});
-      return { ok: false, msg: 'Questa chiave non vale per Fiuto.' };
-    }
-    return this._save({ provider: 'lemonsqueezy', key, activationId: j.instance && j.instance.id });
-  },
-  /* Controllo raro e silenzioso: serve solo a spegnere le chiavi rimborsate. Un errore di rete non cambia nulla. */
-  async revalidate() {
-    const l = S.license, L = CONFIG.LICENSE;
-    if (!l || l.valid === false || l.provider === 'demo' || navigator.onLine === false) return;
-    if (Date.now() - (l.lastCheck || 0) < L.revalidateDays * 864e5) return;
-    try {
-      let dead = false;
-      if (l.provider === 'polar') {
-        const b = { key: l.key, organization_id: L.polar.organizationId }; if (l.activationId) b.activation_id = l.activationId;
-        const r = await this._polarPost('validate', b);
-        if (r.status === 404) dead = true; else if (!r.ok) return;
-      } else if (l.provider === 'lemonsqueezy') {
-        const p = { license_key: l.key }; if (l.activationId) p.instance_id = l.activationId;
-        const r = await this._lemonPost('validate', p); const j = await r.json();
-        if (j && j.valid === false) dead = true; else if (!j || j.valid !== true) return;
-      } else return;
-      l.lastCheck = Date.now(); l.valid = !dead;
-      await DB.set('license', l); S.licensed = !dead;
-      if (dead) toast('La licenza risulta revocata. I tuoi posti restano tutti qui: è solo tornato il limite di ' + CONFIG.FREE_SPOTS + '.', 7000);
-    } catch (e) {}
-  },
-  /* Libera uno dei dispositivi della chiave (cambio telefono). */
-  async release() {
-    const l = S.license, L = CONFIG.LICENSE; if (!l) return { ok: true };
-    try {
-      if (l.provider === 'polar' && l.activationId) { const r = await this._polarPost('deactivate', { key: l.key, organization_id: L.polar.organizationId, activation_id: l.activationId }); if (!r.ok && r.status !== 404) return { ok: false }; }
-      if (l.provider === 'lemonsqueezy' && l.activationId) { const r = await this._lemonPost('deactivate', { license_key: l.key, instance_id: l.activationId }); if (!r.ok && r.status !== 404) return { ok: false }; }
-    } catch (e) { return { ok: false }; }
-    try { await DB.set('license', null); } catch (e) {}
-    S.license = null; S.licensed = false; return { ok: true };
-  }
-};
-const Pay = {
-  open() {
-    const L = CONFIG.LICENSE, n = ownCount();
-    $('payTitle').textContent = 'Posti illimitati';
-    $('payLead').textContent = (n >= CONFIG.FREE_SPOTS ? 'Hai piantato ' + n + ' posti: quelli gratuiti finiscono qui. ' : '') +
-      'Con ' + CONFIG.PRICE_LABEL + ', una volta sola, ne pianti quanti ne vuoi. Nessun abbonamento, nessun account. I posti che hai già restano tuoi comunque.';
-    const buy = $('payBuy'); buy.textContent = 'Acquista, ' + CONFIG.PRICE_LABEL;
-    if (L.checkoutUrl) { buy.href = L.checkoutUrl; buy.removeAttribute('aria-disabled'); buy.style.opacity = ''; }
-    else { buy.removeAttribute('href'); buy.setAttribute('aria-disabled', 'true'); buy.style.opacity = '.45'; }
-    const demo = $('payDemo'); demo.hidden = !!L.checkoutUrl;
-    demo.textContent = 'Versione dimostrativa: il negozio non è ancora collegato.' + (L.demoKey ? ' Per provare lo sblocco usa la chiave ' + L.demoKey + '.' : '');
-    $('payPriv').textContent = 'Il pagamento avviene sul sito di ' + License.providerName() + ', che emette la ricevuta e gestisce l\'IVA. Per attivare, la chiave viene inviata una volta a ' + License.providerName() + '. Nient\'altro lascia il telefono.';
-    $('payMsg').textContent = ''; $('payMsg').className = 'msg'; $('payKey').value = '';
-    Ov.open('pay'); sfx('pay');
-  },
-  async go() {
-    const b = $('payGo'), m = $('payMsg'); b.disabled = true; m.className = 'msg'; m.textContent = 'Controllo la chiave…';
-    const r = await License.activate($('payKey').value);
-    b.disabled = false;
-    if (r.ok) { m.className = 'msg ok'; m.textContent = 'Sbloccato. Da ora funziona anche senza rete, per sempre.'; sfx('unlock'); vibrate([20, 30, 20, 30, 60]); setTimeout(() => { if (Ov.cur === 'pay') Ov.close(true); toast('Posti illimitati attivi. Buona cerca.'); }, 1400); }
-    else { m.className = 'msg bad'; m.textContent = r.msg; sfx('error'); }
-  }
-};
-
 /* ---------- zaino ---------- */
 const Bag = {
   open() { this.render(); Ov.open('bag'); sfx('open'); },
@@ -971,7 +820,7 @@ const Bag = {
     const own = ownCount();
     $('bagCount').textContent = S.spots.length === 0 ? 'Nessun posto ancora. Chiudi e usa Timbro dove trovi qualcosa.' :
       (S.sim ? 'Simulazione: ' + S.spots.length + ' posti finti, nulla viene salvato.' :
-        (own === 1 ? 'Un posto piantato' : own + ' posti piantati') + (S.licensed ? '.' : ' su ' + CONFIG.FREE_SPOTS + ' gratuiti.'));
+        (own === 1 ? 'Un posto piantato.' : own + ' posti piantati.'));
     const items = rs.length ? rs : S.spots.map(sp => ({ sp, st: statusOf(sp) }));
     for (const r of items) {
       const li = document.createElement('li'), b = document.createElement('button'), n = document.createElement('b'), s = document.createElement('span');
@@ -984,12 +833,8 @@ const Bag = {
     $('bagStore').textContent = !DB.persistent ? 'Attenzione: questo browser non concede memoria permanente, i posti durano solo finché la pagina resta aperta.' :
       S.persisted === true ? 'Memoria protetta: il browser non la svuoterà da solo.' :
       'Memoria non ancora protetta: installa Fiuto sulla schermata Home, così il browser non la svuota da solo.';
-    const l = S.license;
-    $('bagLic').textContent = S.licensed ? 'Posti illimitati attivi' + (l && l.provider === 'demo' ? ' (chiave dimostrativa).' : '. Chiave che finisce per ' + String(l.key).slice(-4) + '.') :
-      'Versione gratuita: fino a ' + CONFIG.FREE_SPOTS + ' posti, con tutte le funzioni.';
-    $('bagLicBtn').textContent = S.licensed ? 'Libera questo dispositivo' : 'Sblocca i posti illimitati';
-    $('bagPriv').textContent = 'Niente. Posizione, foto e voce restano in questo browser e non esiste un nostro server a cui mandarle. Unica eccezione, una volta: la chiave di licenza, inviata a ' + License.providerName() + ' quando la attivi (e ricontrollata al massimo ogni ' + CONFIG.LICENSE.revalidateDays + ' giorni, se c\'è rete).';
-    $('bagVer').textContent = 'Fiuto ' + CONFIG.VERSION;
+    $('bagPriv').textContent = 'Niente. Posizione, foto e voce restano in questo browser e non esiste un nostro server a cui mandarle: la pagina non può nemmeno aprire connessioni verso altri siti.';
+    $('bagVer').textContent = 'Fiuto ' + CONFIG.VERSION + ', gratuito';
   },
   sets() {
     const box = $('bagSets'); box.textContent = '';
@@ -1066,11 +911,10 @@ async function importText(text) {
   let j; try { j = JSON.parse(text); } catch (e) { toast('Questo file non è una copia di Fiuto.'); sfx('error'); return 0; }
   if (!j || j.app !== 'fiuto' || !Array.isArray(j.spots)) { toast('Questo file non è una copia di Fiuto.'); sfx('error'); return 0; }
   const num = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
-  let added = 0, skipped = 0;
+  let added = 0;
   for (const r of j.spots) {
     if (!r || typeof r !== 'object' || !num(r.lat, -90, 90) || !num(r.lon, -180, 180)) continue;
     const id = typeof r.id === 'string' && r.id.length <= 64 ? r.id : uid(), i = S.spots.findIndex(s => s.id === id);
-    if (i < 0 && !S.licensed && ownCount() >= CONFIG.FREE_SPOTS) { skipped++; continue; }
     const cat = Object.prototype.hasOwnProperty.call(CATS, r.cat) ? r.cat : 'altro';
     const sp = { id, name: (typeof r.name === 'string' && r.name.trim() ? r.name.trim() : CATS[cat].label).slice(0, 80), cat, lat: r.lat, lon: r.lon,
       acc: num(r.acc, 0, 1e5) ? r.acc : null, createdAt: num(r.createdAt, 0, 9e15) ? r.createdAt : Date.now(),
@@ -1081,7 +925,7 @@ async function importText(text) {
     if (i >= 0) S.spots[i] = sp; else S.spots.push(sp);
     added++;
   }
-  toast(added + (added === 1 ? ' posto ripristinato.' : ' posti ripristinati.') + (skipped ? ' ' + skipped + ' lasciati fuori: superano i ' + CONFIG.FREE_SPOTS + ' gratuiti.' : ''), 5200);
+  toast(added + (added === 1 ? ' posto ripristinato.' : ' posti ripristinati.'), 5200);
   if (added) sfx('plant');
   onMoved(); return added;
 }
@@ -1226,7 +1070,6 @@ async function start(forceSim) {
   wake();
   try { if (navigator.storage && navigator.storage.persist) S.persisted = await navigator.storage.persist(); } catch (e) {}
   if (S.set.earbuds) S.set.earbuds = earbuds(true);
-  License.revalidate();
   onMoved();
   setTimeout(() => { if (S.pos && S.spots.length && !Ov.cur) doPing('avvio'); }, 900);
 }
@@ -1276,15 +1119,7 @@ function wire() {
   $('mkSave').addEventListener('click', () => Mark.save());
   $('mkName').addEventListener('keydown', e => { if (e.key === 'Enter') Mark.save(); });
 
-  /* sblocco e zaino */
-  $('payGo').addEventListener('click', () => Pay.go());
-  $('payKey').addEventListener('keydown', e => { if (e.key === 'Enter') Pay.go(); });
-  $('payBuy').addEventListener('click', e => { if (!CONFIG.LICENSE.checkoutUrl) { e.preventDefault(); sfx('error'); } });
-  $('bagLicBtn').addEventListener('click', async () => {
-    if (!S.licensed) { Pay.open(); return; }
-    const r = await License.release();
-    if (r.ok) { sfx('toggle'); toast('Dispositivo liberato: puoi attivare la chiave su un altro telefono.'); Bag.render(); } else { sfx('error'); toast('Serve la rete per liberare il dispositivo.'); }
-  });
+  /* zaino */
   $('bagExport').addEventListener('click', () => { sfx('toggle'); exportAll(); });
   $('bagFile').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (f) { await importText(await f.text()); Bag.render(); } e.target.value = ''; });
 
@@ -1299,7 +1134,7 @@ function wire() {
     else if (e.key === 'e' || e.key === 'E') doPing('tastiera');
     else if (e.key === 't' || e.key === 'T') Mark.open('tastiera');
   });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.started) { wake(); Snd.resume(); License.revalidate(); S.dirty = true; } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.started) { wake(); Snd.resume(); S.dirty = true; } });
   window.addEventListener('resize', () => { S.dirty = true; });
 }
 
@@ -1307,10 +1142,9 @@ function wire() {
   wire(); updateHud(); requestAnimationFrame(draw);
   await DB.open();
   try { const st = await DB.get('settings'); if (st && typeof st === 'object') Object.assign(S.set, st); } catch (e) {}
-  await License.load();
   await loadSpots();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.fiuto = { S, CONFIG, CATS, DB, Snd, Motion, License, Mark, Twin, Trail, Bag, Pay, Ov,
+  window.fiuto = { S, CONFIG, CATS, DB, Snd, Motion, Mark, Twin, Trail, Bag, Ov,
     geo: { dist, bearing, move, headingFromEuler, sideOf, dirWord, fmtDist }, statusOf, rels, doPing, start, enableSim, simMove, simTurn, exportAll, importText, loadSpots, onMotion, ready: true };
 })();
 </script>

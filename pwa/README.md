@@ -1,6 +1,7 @@
-# Fiuto v0.1 — il radar privato dei tuoi posti
+# Fiuto PWA v0.2 — il radar privato dei tuoi posti
 
-PWA local-first: nessun server, nessun database, nessuna libreria esterna. Sono file statici.
+PWA local-first e gratuita: nessun server, nessun database, nessuna libreria esterna. Sono file statici.
+Per l'app Android nativa vedi [`../android`](../android).
 
 ## Cosa c'è nella cartella
 
@@ -9,11 +10,12 @@ PWA local-first: nessun server, nessun database, nessuna libreria esterna. Sono 
 | `index.html` | Tutta l'app (markup, stile e codice in un file solo) |
 | `sw.js` | Service worker: tiene il guscio in cache, l'app si apre senza segnale |
 | `manifest.webmanifest`, `icons/` | Installazione sulla schermata Home |
-| `_headers` | Intestazioni per Cloudflare Pages: la CSP permette connessioni solo verso l'app stessa e verso l'API licenze |
+| `_headers` | Intestazioni per Cloudflare Pages: la CSP (`connect-src 'self'`) vieta alla pagina qualsiasi connessione verso altri siti |
 
 ## Provarla subito
 
 ```
+cd pwa
 python3 -m http.server 8000      # poi apri http://localhost:8000
 ```
 
@@ -25,23 +27,25 @@ GPS, bussola, microfono e fotocamera richiedono HTTPS: sul telefono va provata d
 Cloudflare Pages, caricamento diretto della cartella:
 
 ```
-npx wrangler pages deploy . --project-name fiuto
+npx wrangler pages deploy pwa --project-name fiuto     # dalla radice del repository
 ```
 
-GitHub Pages funziona tecnicamente, ma i suoi termini escludono i siti che servono soprattutto a vendere, e non applica il file `_headers`.
+GitHub Pages funziona, ma non applica il file `_headers`: la pagina resta senza la CSP che le impedisce di parlare con altri siti.
 
-## Collegare il negozio (prima del lancio)
+A ogni rilascio cambia `CACHE` in `sw.js` (ora `fiuto-0.2.0`), così i telefoni scaricano la versione nuova.
 
-In cima allo script di `index.html` c'è `CONFIG.LICENSE`:
+## Copie dei posti
 
-1. Crea il prodotto una tantum presso il merchant of record, con chiave di licenza e limite di attivazioni (es. 3 dispositivi).
-2. Polar: `provider: 'polar'`, poi `organizationId` e (consigliato) `benefitId`. Lemon Squeezy: `provider: 'lemonsqueezy'`, poi `storeId` e `productId`.
-3. Metti in `checkoutUrl` il link del checkout ospitato.
-4. **Svuota `demoKey`** (`''`): finché vale `FIUTO-DEMO`, chiunque sblocca gratis.
-5. Cambia `CACHE` in `sw.js` a ogni rilascio, così i telefoni scaricano la versione nuova.
+Zaino → "Salva una copia" produce un file JSON (`{app:'fiuto', v:1, spots:[…]}`, foto e voce dentro come data URL).
+Lo stesso formato lo legge e lo scrive l'app Android: si può passare da una all'altra in entrambe le direzioni.
+
+## Storia
+
+La v0.1 era a pagamento (sblocco una tantum con chiave di licenza Polar o Lemon Squeezy, 3 posti gratis).
+Dalla v0.2 è gratuita: il pagamento è stato tolto in un commit a parte, che si può annullare con `git revert` se un giorno servisse.
 
 ## Cosa è stato collaudato e cosa no
 
-Collaudato in Chrome headless con le intestazioni di produzione (77 controlli): geometria, bussola, rilevatore dei gesti con sequenze sintetiche, eco, puntamento, scheda dal lato giusto, arrivo, fiuto, timbro con foto e voce, limite gratuito, sblocco, attivazione/verifica/revoca licenza su API simulate (Polar e Lemon Squeezy), copie e ripristino, file ostili, persistenza, funzionamento offline.
+Collaudato in Chrome headless: geometria, bussola, rilevatore dei gesti con sequenze sintetiche, eco, puntamento, scheda dal lato giusto, arrivo, fiuto, timbro con foto e voce, copie e ripristino (anche da e verso l'app Android), file ostili, persistenza, funzionamento offline.
 
-Non collaudato, perché serve un telefono vero: soglie dei gesti in mano e in tasca, bussola di iOS, resa dell'audio spaziale sui diversi auricolari, tasti degli auricolari, comportamento a schermo spento, attivazione contro un negozio reale.
+Non collaudato, perché serve un telefono vero: soglie dei gesti in mano e in tasca, bussola di iOS, resa dell'audio spaziale sui diversi auricolari, tasti degli auricolari, comportamento a schermo spento (sul web la pagina si sospende: è il motivo principale dell'app nativa).

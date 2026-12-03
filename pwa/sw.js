@@ -1,6 +1,6 @@
 /* Fiuto — service worker: tiene in cache il guscio dell'app perché funzioni senza segnale.
    Tocca solo richieste GET verso la nostra stessa origine: le chiamate alla licenza non passano di qui. */
-const CACHE = 'fiuto-0.1.0';
+const CACHE = 'fiuto-0.2.0';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
