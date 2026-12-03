@@ -135,7 +135,7 @@ private fun Main(f: Fiuto) {
 
 @Composable
 private fun Hud(f: Fiuto) {
-    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 4.dp, top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Fiuto", style = T.word, modifier = Modifier.weight(1f))
         val acc = f.acc
         val gps = when {
@@ -147,6 +147,13 @@ private fun Hud(f: Fiuto) {
         Text(gps, style = T.small.copy(color = if (warn) C.chant else C.fog),
             modifier = Modifier.clickable(role = Role.Button) { f.openBag() }.padding(8.dp).semantics { contentDescription = "Stato della posizione: $gps" })
         HeadingChip(f)
+        // Chiusura voluta, sempre a portata: Indietro invece lascia Fiuto in ascolto in tasca.
+        Box(
+            Modifier.size(48.dp).clip(CircleShape)
+                .clickable(role = Role.Button, onClickLabel = "Chiudi Fiuto") { f.exit() }
+                .semantics { contentDescription = "Chiudi Fiuto: ferma GPS, gesti e suoni" },
+            contentAlignment = Alignment.Center,
+        ) { Image(rememberVectorPainter(ICON_EXIT), null, Modifier.size(24.dp)) }
     }
 }
 
@@ -202,6 +209,7 @@ private fun icon(path: String): ImageVector = ImageVector.Builder(defaultWidth =
 
 private val ICON_MARK by lazy { icon("M16 4v15M10 13l6 6 6-6M6 26h20") }
 private val ICON_BAG by lazy { icon("M9 12h14l2 14H7zM12 12V9a4 4 0 0 1 8 0v3M12 19h8") }
+private val ICON_EXIT by lazy { icon("M16 5v10M10.3 8.6a9.3 9.3 0 1 0 11.4 0") }   // ⏻
 
 @Composable
 private fun Dock(f: Fiuto) {

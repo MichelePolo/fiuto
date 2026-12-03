@@ -19,6 +19,7 @@ Le due versioni leggono e scrivono le stesse copie (Zaino → "Salva una copia")
 - **Segui il fiuto**: punta il telefono verso un posto; un ticchettio più fitto quando sei allineato ti ci porta senza guardare lo schermo.
 - **Arrivo**: entro 25 m si apre la scheda del posto (sull'app nativa anche a schermo spento, con una notifica).
 - **Zaino**: impostazioni, elenco dei posti, copie, simulazione.
+- **Chiudere** (app Android): il tasto di spegnimento in alto a destra, o "Chiudi Fiuto" nella notifica, ferma GPS, gesti e suoni e chiude l'app. Indietro invece la lascia in ascolto in tasca, se è acceso "Anche a schermo spento".
 
 Si può provare tutto senza uscire di casa con "Prova la simulazione".
 

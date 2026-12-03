@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -31,9 +32,13 @@ class FiutoApp : Application() {
 class MainActivity : ComponentActivity() {
     private val fiuto get() = (application as FiutoApp).fiuto
 
+    /** "Chiudi Fiuto": via la finestra e via anche dalle app recenti. */
+    private val closeWindow: () -> Unit = { finishAndRemoveTask() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(0xFF1C1511.toInt()), SystemBarStyle.dark(0xFF1C1511.toInt()))
         super.onCreate(savedInstanceState)
+        fiuto.onExit = closeWindow
         openSpotFrom(intent)
         setContent {
             FiutoTheme {
@@ -52,6 +57,13 @@ class MainActivity : ComponentActivity() {
                 val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(f::importFrom) }
 
                 BackHandler(f.overlay != Overlay.None) { f.close() }
+                // Indietro col bosco acceso non spegne nulla (è il telefono in tasca che lavora): lo si dice,
+                // insieme a come chiudere davvero, poi l'app passa in background come farebbe comunque.
+                BackHandler(f.overlay == Overlay.None && f.fieldOn) {
+                    // al massimo due righe (Android 12+ taglia il resto) e niente simboli: ⏻ manca nei font di sistema
+                    Toast.makeText(this, "Fiuto resta in ascolto in tasca. Per chiuderlo, tasto in alto a destra.", Toast.LENGTH_LONG).show()
+                    moveTaskToBack(true)
+                }
 
                 FiutoScreen(
                     f,
@@ -88,6 +100,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() { super.onStart(); fiuto.onUiVisible(true) }
     override fun onStop() { fiuto.onUiVisible(false); super.onStop() }
+
+    override fun onDestroy() {
+        // solo se è ancora la nostra: dopo una ricreazione la nuova Activity ha già messo la sua
+        if (fiuto.onExit === closeWindow) fiuto.onExit = null
+        super.onDestroy()
+    }
 
     /** Tastiera (emulatore, Chromebook): frecce per la simulazione, E per l'eco, T per il timbro. Come nella PWA. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

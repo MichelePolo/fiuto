@@ -43,5 +43,8 @@ class Speech(context: Context) {
         return tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "fiuto") == TextToSpeech.SUCCESS
     }
 
+    /** Interrompe la frase in corso. */
+    fun stop() { if (ready) tts.stop() }
+
     fun shutdown() = tts.shutdown()
 }

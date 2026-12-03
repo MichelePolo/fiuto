@@ -351,8 +351,9 @@ private fun BagBody(f: Fiuto, onExport: () -> Unit, onImport: () -> Unit) {
     Text("Niente. Fiuto non ha il permesso di usare Internet: posizione, foto e voce non possono uscire dal telefono, nemmeno per sbaglio. Escono solo le copie che salvi tu.", style = T.note)
 
     if (f.started) {
-        Spacer(Modifier.height(4.dp))
-        Pill("Esci dal bosco") { f.stop() }
+        Section("Chiudere")
+        Text("Indietro lascia Fiuto in ascolto, se è acceso \"Anche a schermo spento\". Questo invece ferma GPS, gesti e suoni e chiude l'app. I posti restano.", style = T.note)
+        Pill("Chiudi Fiuto") { f.exit() }
     }
     Text("Fiuto ${Fiuto.VERSION}, gratuito", style = T.note)
 }

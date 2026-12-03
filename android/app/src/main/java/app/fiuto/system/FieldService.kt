@@ -56,7 +56,7 @@ class FieldService : Service() {
         foreground = true
         when (intent?.action) {
             ACTION_ECO -> fiuto.ping()
-            ACTION_EXIT -> fiuto.stop()
+            ACTION_EXIT -> fiuto.exit()
         }
         if (!fiuto.fieldOn) { stopSelf(); return START_NOT_STICKY }
         if (wake?.isHeld != true) {
@@ -91,7 +91,7 @@ class FieldService : Service() {
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setContentIntent(open)
             .addAction(0, "Eco", eco)
-            .addAction(0, "Esci dal bosco", exit)
+            .addAction(0, "Chiudi Fiuto", exit)
             .build()
     }
 

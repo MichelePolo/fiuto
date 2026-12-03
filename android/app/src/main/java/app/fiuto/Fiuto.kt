@@ -2,6 +2,7 @@ package app.fiuto
 
 import android.Manifest
 import android.app.Application
+import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Handler
@@ -198,6 +199,22 @@ class Fiuto(private val app: Application) {
         inside.clear(); flash.clear(); lockId = null
         pos = null; acc = null
         syncField()
+    }
+
+    /** La finestra da chiudere quando l'utente chiude Fiuto: la registra l'Activity finché esiste. */
+    var onExit: (() -> Unit)? = null
+
+    /**
+     * Chiusura voluta, dal tasto ⏻, dallo Zaino o dalla notifica: esce dal bosco (GPS, gesti, servizio,
+     * wake lock), zittisce la voce, toglie le notifiche di Fiuto e chiude la finestra. Non resta acceso
+     * niente; il processo vuoto che Android tiene in memoria non consuma batteria.
+     */
+    fun exit() {
+        if (started) sounds.sfx(Sfx.CLOSE)
+        stop()
+        speech.stop()
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        onExit?.invoke()
     }
 
     /** Il servizio non è riuscito ad andare in primo piano: a schermo spento non si ascolta. */
