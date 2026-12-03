@@ -3,6 +3,11 @@
 App nativa (Kotlin + Jetpack Compose) equivalente alla [PWA](../pwa), gratuita e senza permesso Internet.
 Android 8.0+ (minSdk 26, target 36). Nessuna dipendenza da Google Play Services.
 
+## Installare
+
+L'APK firmato è nelle [Release](https://github.com/MichelePolo/fiuto/releases/latest): scaricalo sul telefono, aprilo e consenti l'installazione da quella app ("origini sconosciute").
+Tutte le versioni sono firmate con lo stesso certificato (SHA-256 `53:50:77:a1:bf:d4:d9:7f:6b:e3:2b:46:de:18:0e:f9:15:8e:56:2a:a7:5c:a3:67:62:b0:55:ae:5b:32:74:ef`), così gli aggiornamenti si installano sopra senza perdere i posti.
+
 ## Compilare
 
 Serve JDK 17+ e l'Android SDK (crea `local.properties` con `sdk.dir=…`, oppure apri la cartella in Android Studio).

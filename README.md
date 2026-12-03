@@ -8,7 +8,7 @@ Gratuito. Niente account, niente server, niente pubblicità: i posti non escono 
 | | Cartella | Stato |
 |---|---|---|
 | **PWA** | [`pwa/`](pwa) | v0.2, file statici, funziona in qualsiasi browser moderno |
-| **App Android** | [`android/`](android) | v0.2, Kotlin + Compose, Android 8.0+ |
+| **App Android** | [`android/`](android) | v0.2, Kotlin + Compose, Android 8.0+ — [scarica l'APK](https://github.com/MichelePolo/fiuto/releases/latest) |
 
 Le due versioni leggono e scrivono le stesse copie (Zaino → "Salva una copia"), comprese foto e note vocali: si passa dall'una all'altra in entrambe le direzioni.
 
